@@ -3,6 +3,8 @@
 // SITE_URL decides canonical URLs and the base path (e.g. /bookish-club on
 // a GitHub Pages project URL, empty on a custom domain).
 import fs from "node:fs";
+import { analyticsTag } from "./posthog.mjs";
+import { checkDist } from "./check-dist.mjs";
 import { renderStoreDownloads, STORE_CSS } from "./store-downloads.mjs";
 import { checkStorePages } from "./check-store-pages.mjs";
 import path from "node:path";
@@ -53,7 +55,7 @@ fs.rmSync(OUT, { recursive: true, force: true }); // stale pages must never ling
 function write(rel, html) {
   const f = path.join(OUT, rel);
   fs.mkdirSync(path.dirname(f), { recursive: true });
-  fs.writeFileSync(f, html);
+  fs.writeFileSync(f, rel.endsWith(".html") ? html.replace("</head>", `${analyticsTag(BASE)}\n</head>`) : html);
 }
 function copyDir(src, dst) {
   if (!fs.existsSync(src)) return;
@@ -364,9 +366,11 @@ prose("/about/", "About Bookish and Our Sources", "Your book club, just more fun
 <h2>Fix or remove a listing</h2>
 <p>If you host a club, <a href="${url("/claim/")}">claim it</a> and we'll update it with you. If you'd like a listing removed, use the same form and say so in the message. We'll take it down.</p>`);
 prose("/privacy/", "Privacy | Bookish", "What Bookish collects and why.", "Privacy", `
-<p>Updated November 15, 2026. This policy covers Bookish, listed in app stores as Bookish: Book Club Night: the website, web app, iOS app, and Android app, including account and shared club features when available in your version.</p>
+<p>Updated November 29, 2026. This policy covers Bookish, listed in app stores as Bookish: Book Club Night: the website, web app, iOS app, and Android app, including account and shared club features when available in your version.</p>
 <h2>Browse without an account</h2>
-<p>You can browse Bookish without creating an account. We do not sell personal data, use advertising or analytics SDKs in the app, or track you across other companies' apps and websites. This site sets no tracking cookies.</p>
+<p>You can browse Bookish without creating an account. We do not sell personal data, use advertising or analytics SDKs in the native iOS and Android apps, or track you across other companies' apps and websites. This site sets no tracking cookies.</p>
+<h2>Visit analytics</h2>
+<p>We use PostHog on the website and web app, including Lunair pages, to count visits, pages viewed, referral sources, campaign tags in links, and general browser and device details. Analytics uses no cookies or browser storage, and records no clicks, keystrokes, or screen recordings. Site search text is removed before page addresses are sent. PostHog uses a daily server-side hash to count visitors. We use these numbers to understand which pages and outreach campaigns bring readers to Bookish. See <a href="https://posthog.com/privacy">PostHog’s privacy policy</a>.</p>
 <h2>Directory listings and club visibility</h2>
 <p>We list clubs from public pages and store club-level details: name, city, genre, meeting rhythm, source link, and date seen. Public-calendar listings link to the original organizer. Our public pages and map show approximate city areas, never a home address or exact meeting location.</p>
 <p>Open clubs appear in discovery and welcome anyone. Private clubs appear with their name, city area, and current book, and the host approves requests. Hidden clubs stay out of discovery and require a current invite code or link. Hosts control visibility. Treat invite codes and host settings links as private.</p>
@@ -664,3 +668,5 @@ if (process.env.CUSTOM_DOMAIN) write("CNAME", process.env.CUSTOM_DOMAIN + "\n");
 console.log(`built ${sitemap.length} geographic and resource pages; club discovery is live and never bundled.`);
 
 checkStorePages(OUT);
+
+checkDist(OUT, BASE);
