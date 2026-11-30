@@ -15,7 +15,8 @@
     "ios": "cap open ios",
     "test:community": "node tests/community-art.mjs && node tests/community-layout.mjs && node tests/tea-hosting-ui.mjs && node tests/v3-navigation.mjs && node --test tests/release-fix1.mjs",
     "sync:android": "npm run build && cap sync android",
-    "android": "cap open android"
+    "android": "cap open android",
+    "measure:book-search": "npm run build && node scripts/measure-book-search.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^7.6.10",
@@ -30,6 +31,7 @@
   "devDependencies": {
     "@capacitor/cli": "^7.0.0",
     "jsdom": "29.1.1",
+    "playwright-core": "^1.65.1",
     "typescript": "5.9.3",
     "vite": "8.0.10"
   }

@@ -363,3 +363,23 @@ assert.ok([...rb.document.querySelector('[name=loved]').options].some(o=>o.textC
 assert.ok([...rb.document.querySelector('[name=loved]').options].some(o=>o.textContent==='A Local Story · Our Author'));
 restoredBook.window.close();
 console.log('Any-book smoke passed: live East of Eden search, offline curated results, manual entry, recommendations, and restored metadata.');
+
+// Native book searches use the same abortable fetch as the web picker.
+nativeStore.delete('bookish.selectedBooks');
+const googleNative=await launch(true,true),gn=googleNative.window,searchRequests=[];
+const previousNativeFetch=gn.fetch;
+gn.fetch=(url,options={})=>{
+ if(!/openlibrary\.org\/search.json|googleapis\.com\/books\/v1\/volumes/.test(String(url)))return previousNativeFetch(url,options);
+ return new Promise(resolve=>searchRequests.push({url:String(url),signal:options.signal,resolve}));
+};
+click(gn,'[data-tab=read]');input(gn,'#book-search','e');assert.match(gn.document.querySelector('[data-book-results]').textContent,/Rebecca Yarros/);
+input(gn,'#book-search','east of eden');await until(()=>searchRequests.length===2);
+searchRequests.find(r=>r.url.includes('googleapis')).resolve({ok:true,json:async()=>({items:[{id:'eden',volumeInfo:{title:'East of Eden',authors:['John Steinbeck'],publishedDate:'1952',pageCount:611,imageLinks:{thumbnail:'http://books.google.com/books/content?id=eden'}}}]})});
+await until(()=>gn.document.querySelector('[data-book-results]')?.textContent.includes('John Steinbeck · 1952'));
+assert.match(gn.document.querySelector('[data-book-results] img').src,/^https:\/\/books.google.com/);
+click(gn,'[data-book-hit="0"]');await until(()=>gn.document.querySelector('[name=loved]')?.value.startsWith('manual-'));
+assert.ok(searchRequests.every(r=>r.signal.aborted),'Selecting the first provider result aborts the slower request');
+const googleSaved=JSON.parse(nativeStore.get('bookish.selectedBooks'));assert.equal(googleSaved[0].t,'East of Eden');assert.equal(googleSaved[0].year,1952);assert.equal(googleSaved[0].cover,'https://books.google.com/books/content?id=eden');
+searchRequests.find(r=>r.url.includes('openlibrary')).resolve({ok:true,json:async()=>({docs:[]})});
+googleNative.window.close();
+console.log('Native search smoke passed: single-keystroke curated rows, Google-first metadata, lazy covers, cancellation, and saved selection.');

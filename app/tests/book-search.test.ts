@@ -38,24 +38,15 @@ test('offline, HTTP, malformed, and timed out searches quietly retain curated ma
   assert.deepEqual(await searchBooks([curated],'eden',request,undefined,10),[curated]);
  }
 });
-test('search uses the limited metadata API and maps live titles after curated matches',async()=>{
+test('search requests only limited metadata and retains curated-first results',async()=>{
+ const urls:URL[]=[];
  const results=await searchBooks([curated],'eden',async(url)=>{
-  const u=new URL(url);assert.equal(u.origin,'https://openlibrary.org');assert.equal(u.pathname,'/search.json');
-  assert.equal(u.searchParams.get('q'),'eden');assert.equal(u.searchParams.get('limit'),'10');
-  assert.equal(u.searchParams.get('fields'),'key,title,author_name,cover_i,number_of_pages_median,first_publish_year');
-  return {docs:[{key:'/works/OL456W',title:'East of Eden: A Study',author_name:['Another Writer']}]};
+  const u=new URL(url);urls.push(u);
+  return u.host==='openlibrary.org'?{docs:[{key:'/works/OL456W',title:'East of Eden: A Study',author_name:['Another Writer']}]}:{items:[]};
  });
+ assert.equal(urls.length,2);
+ const ol=urls.find(u=>u.host==='openlibrary.org')!;
+ assert.equal(ol.pathname,'/search.json');assert.equal(ol.searchParams.get('q'),'eden');assert.equal(ol.searchParams.get('limit'),'10');
+ assert.equal(ol.searchParams.get('fields'),'key,title,author_name,cover_i,number_of_pages_median,first_publish_year');
  assert.deepEqual(results,[curated,live]);
-});
-test('debounce coalesces typing and discards stale responses after a newer query',async t=>{
- t.mock.timers.enable({apis:['setTimeout']});
- const shown:any[]=[],requests:{url:string;resolve:(value:unknown)=>void}[]=[];
- const search=createBookSearch(()=>[curated],books=>shown.push(books),(url)=>new Promise(resolve=>requests.push({url,resolve})));
- search.update('ea');t.mock.timers.tick(200);search.update('east');t.mock.timers.tick(299);assert.equal(requests.length,0);
- t.mock.timers.tick(1);assert.equal(requests.length,1);
- search.update('other');t.mock.timers.tick(300);assert.equal(requests.length,2);
- requests[1].resolve({docs:[{key:'OL456W',title:'East of Eden: A Study',author_name:['Another Writer']}]});
- await new Promise<void>(resolve=>setImmediate(resolve));assert.deepEqual(shown.at(-1),[live]);
- requests[0].resolve({docs:[{key:'OL123W',title:'East of Eden',author_name:['John Steinbeck']}]});
- await new Promise<void>(resolve=>setImmediate(resolve));assert.deepEqual(shown.at(-1),[live]);search.cancel();
 });

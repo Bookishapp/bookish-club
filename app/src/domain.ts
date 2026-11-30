@@ -6,7 +6,7 @@ export interface Club {
   source_name: string | null; source_url: string | null; last_seen: string;
   lat: number | null; lng: number | null; verified: boolean; city_path?: string;
 }
-export interface Book { id: string; t: string; a: string; p: number | null; year?:number; ol: string | null; c: number | null; m: string[]; s?: [string, number] }
+export interface Book { id: string; t: string; a: string; p: number | null; year?:number; cover?:string; style?:{cb:string}; ol: string | null; c: number | null; m: string[]; s?: [string, number] }
 export interface Stat { book_id: string; clubs: number; mean_pour?: number; finish_rate?: number; city?: string; state?: string }
 export interface Community { national: Stat[]; city: Stat[]; state: Stat[]; next: { from_book: string; to_book: string; clubs: number }[] }
 export interface Taste { moods: string[]; length: string | null; loved: string | null }
@@ -17,6 +17,10 @@ export const cityKey = (c: Pick<Club, 'city' | 'state'>) => `${c.city}, ${c.stat
 export const safeURL = (v: unknown): string | null => {
   try { const u = new URL(String(v)); return u.protocol === 'https:' ? u.href : null; } catch { return null; }
 };
+export function googleBookCover(value:unknown):string|null{
+ if(typeof value!=='string')return null;
+ try{const url=new URL(value);if(!['http:','https:'].includes(url.protocol)||url.hostname!=='books.google.com'||url.pathname!=='/books/content'||url.username||url.password||url.port)return null;url.protocol='https:';return url.href;}catch{return null;}
+}
 export const clubURL = (c: Club) => `https://meetbookish.com${c.city_path || `/book-clubs/?city=${encodeURIComponent(c.city)}&state=${c.state}`}#${encodeURIComponent(c.id)}`;
 export function appleMapsURL(c: Pick<Club, 'city' | 'state' | 'lat' | 'lng'>) {
   const p = new URLSearchParams({ q: cityKey(c) });
@@ -60,6 +64,8 @@ export function validateFeed(kind: string, value: unknown): Club[] | Book[] | Co
       if (!str(v.t) || !str(v.a)) throw new Error('books schema');
       return { id: str(v.id, 80), t: str(v.t), a: str(v.a), p: typeof v.p === 'number' ? v.p : null,
         ol: /^OL\d+W$/.test(v.ol) ? v.ol : null, c: Number.isSafeInteger(v.c) && v.c > 0 ? v.c : null, m: strings(v.m),
+        ...(googleBookCover(v.cover)?{cover:googleBookCover(v.cover)!}:{}),
+        ...(typeof v.style?.cb==='string'&&/^#[0-9a-f]{6}$/i.test(v.style.cb)?{style:{cb:v.style.cb}}:{}),
         ...(Number.isSafeInteger(v.year)&&v.year>0?{year:v.year}:{}),
         ...(Array.isArray(v.s) && typeof v.s[0] === 'string' && Number.isFinite(v.s[1]) ? { s: [v.s[0], v.s[1]] as [string, number] } : {}) };
     }
