@@ -1,4 +1,4 @@
-import { data } from './data.ts';
+import { data, findBook } from './data.ts';
 import { esc, googleBookCover } from './domain.ts';
 import type { Book } from './domain.ts';
 import { appAsset } from './paths.ts';
@@ -84,7 +84,7 @@ export const classicBooks:Record<string,{title:string;author:string;color:string
  'sense-and-sensibility':{title:'Sense and Sensibility',author:'Jane Austen',color:'lilac'}
 };
 export function bookCover(id?:string,title='',className='',metadata?:{cover_url?:string|null;cover_style?:string},result?:Book):string {
-  const book=result||data.books.find(b=>b.id===id||!id&&!!title&&b.t.toLowerCase()===title.toLowerCase());
+  const book=result||(id?findBook(id):undefined)||data.books.find(b=>b.id===id||!id&&!!title&&b.t.toLowerCase()===title.toLowerCase());
   const color=book?.style?.cb&&/^#[0-9a-f]{6}$/i.test(book.style.cb)?book.style.cb:'#e8e4db';
   const classic=classicBooks[id||'']||(!id?Object.values(classicBooks).find(b=>b.title.toLowerCase()===title.toLowerCase()):undefined);
   if(classic){const key=Object.keys(classicBooks).find(k=>classicBooks[k]===classic)!;return `<span style="--book-color:${color}" role="img" aria-label="Cover of ${esc(classic.title)}" class="community-book-cover v3-approved-cover ${esc(className)}"><img src="${appAsset('v3/cover-'+key+'.png')}" alt="" loading="lazy"></span>`;}

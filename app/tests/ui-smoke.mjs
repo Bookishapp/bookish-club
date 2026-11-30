@@ -29,6 +29,7 @@ async function launch(online=true,native=false,verified=false,api=null,hash='',p
   w.HTMLDialogElement.prototype.close=function(){this.open=false;};
   w.AbortSignal=globalThis.AbortSignal;
   w.localStorage.setItem('bookish.selectedBooks',JSON.stringify(storedBooks));
+  w.localStorage.setItem('bookish.selectedBooksVersion','1');
   if(!online){w.localStorage.setItem('bookish.saved',JSON.stringify({'secret-old':{id:'secret-old',name:'Old hidden canary',city:'Austin',state:'TX'}}));w.localStorage.setItem('bookish.feed',JSON.stringify({clubs:[{id:'secret-old',name:'Old hidden canary'}]}));}
   const publicClubs=feeds.clubs.map((c,i)=>({...c,verified:verified&&i===0}));
   const remoteValue=url=>String(url).includes('bookish-directory')?{ok:true,clubs:publicClubs}:String(url).includes('bookish-community')?feeds.community:null;
@@ -135,7 +136,8 @@ click(w,'#refresh');await until(()=>!w.document.querySelector('#refresh').disabl
 assert.ok(w.document.querySelector('a[href="https://meetbookish.com/about/"]'));
 await new Promise(r=>setTimeout(r,40));offline.window.close();
 
-const api=createFixtureAPI(), online=await launch(true,false,false,api),v=online.window;
+const privateSelection={id:'OL555666W',t:'Private selected title',a:'Author',p:null,ol:'OL555666W',c:null,m:[]};
+const api=createFixtureAPI(), online=await launch(true,false,false,api,'','ios',true,[privateSelection]),v=online.window;
 click(v,'.save');await until(()=>v.document.querySelector('.save[aria-pressed=true]'));click(v,'.verified .club-open');assert.ok(v.document.querySelector('#account-join-club'));
 click(v,'#account-join-club');await until(()=>v.document.querySelector('#account-email'));
 assert.ok(!v.document.querySelector('[data-provider]'),'Email-only sign-in has no social provider');
@@ -185,6 +187,7 @@ click(v,'[data-tab=me]');
 click(v,'#account-settings');await until(()=>v.document.querySelector('#delete-account'));
 click(v,'#delete-account');await until(()=>v.document.querySelector('#account-delete'));
 input(v,'#account-delete [name=confirm]','DELETE');submit(v,'#account-delete');await until(()=>v.document.querySelector('#sign-in'));
+assert.deepEqual(JSON.parse(v.localStorage.getItem('bookish.selectedBooks')),[],'Account deletion purges persisted outside metadata');
 assert.ok(api.calls.some(c=>c.url.endsWith('/bookish-delete-account')));
 assert.ok(![...Object.keys(v.localStorage)].some(key=>/token|session/.test(key)),'Auth tokens never enter persistent local storage');
 await new Promise(r=>setTimeout(r,40));online.window.close();
@@ -356,6 +359,7 @@ input(ab,'[data-book-title]','A Local Story');input(ab,'[data-book-author]','Our
 await until(()=>ab.document.querySelector('[name=loved]')?.value.startsWith('manual-'));
 const selected=JSON.parse(ab.localStorage.getItem('bookish.selectedBooks'));
 assert.equal(selected.length,2);click(ab,'#next');await until(()=>ab.document.querySelector('.recommendation-hero'));
+assert.doesNotMatch(ab.document.querySelector('#main').textContent,/East of Eden|A Local Story/,'Read next never ranks the selected outside books');
 anyBook.window.close();
 const restoredBook=await launch(true,false,false,null,'','ios',true,selected),rb=restoredBook.window;
 click(rb,'[data-tab=read]');

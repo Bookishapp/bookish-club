@@ -89,10 +89,14 @@ hostBooks.input('#room-vote [data-book-title]','Our Local Story');hostBooks.inpu
 await waitForBook(()=>hostBooks.select('#room-vote [name=books]').selectedOptions.length===2);
 hostBooks.input('#room-vote [name=closes]','2030-01-01T18:00');await hostBooks.submit('#room-vote');
 assert.match(hostBooks.select('.room-votes').textContent,/Our Local Story/);
-assert.match(hostBooks.select('.room-votes').textContent,/Local Author/);hostBooks.dom.window.close();
+assert.match(hostBooks.select('.room-votes').textContent,/Local Author/);
+assert.equal(hostBooks.w.localStorage.getItem('bookish.selectedBooks'),null,'Club picks never persist in the device selection store');
+hostBooks.dom.window.close();
 const memberBooks=await launch('member');attachBooks(memberBooks);await enterBookClub(memberBooks);
 await memberBooks.click('[data-room-tab=home]');
 assert.match(memberBooks.select('.reading-book').textContent,/East of Eden/);
 await memberBooks.click('[data-room-tab=votes]');assert.match(memberBooks.select('.room-votes').textContent,/Our Local Story/);
-assert.match(memberBooks.select('.room-votes').textContent,/Local Author/);memberBooks.dom.window.close();
+assert.match(memberBooks.select('.room-votes').textContent,/Local Author/);
+assert.equal(memberBooks.w.localStorage.getItem('bookish.selectedBooks'),null,'Server-loaded club titles stay in memory');
+memberBooks.dom.window.close();
 console.log('Any-book club checks passed: live current-book selection, manual vote nomination, and another member loading shared book metadata.');

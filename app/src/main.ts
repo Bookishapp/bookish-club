@@ -8,7 +8,7 @@ import './compositions.css';
 import './v3.css';
 import { appAsset } from './paths.ts';
 import { calendarEvent } from './calendar.ts';
-import { data, loadData, refreshData, clearDiscovery } from './data.ts';
+import { data, loadData, refreshData, clearDiscovery, findBook } from './data.ts';
 import { esc, cityKey, safeURL, clubURL, appleMapsURL, miles, reminderDate } from './domain.ts';
 import type { Club, Book, Taste, Reminder } from './domain.ts';
 import { rank, picks, why, moods } from './recommend.ts';
@@ -84,10 +84,10 @@ function read() {
   }
   const favoriteIds=['a-court-of-thorns-and-roses','the-seven-husbands-of-evelyn-hugo','the-night-circus','circe'];
   const favoriteBooks=favoriteIds.flatMap(id=>{const b=data.books.find(b=>b.id===id);return b?[b]:[];});
-  const loved=data.books.find(b=>b.id===taste.loved);if(loved&&!favoriteBooks.includes(loved))favoriteBooks.unshift(loved);
+  const loved=findBook(taste.loved||'');if(loved&&!favoriteBooks.includes(loved))favoriteBooks.unshift(loved);
   return `<section class="taste-screen"><div class="taste-top"><button data-tab="near" class="text-button">${icon('back')} Back</button><button id="skip" class="text-button">Skip</button></div><p class="eyebrow">A book for your kind of night</p><h1>What are you in the mood for?</h1><p>Pick a few. We’ll find your next good read.</p><div class="mood-chips">${Object.entries(moods).map(([k,v])=>`<button class="chip ${taste.moods.includes(k)?'on':''}" data-mood="${k}" aria-pressed="${taste.moods.includes(k)}">${spot(({fight:'masks',slow_burn:'flower',mystery:'eyes',cry:'cry',big_fantasy:'moon',short:'openbook'} as Record<string,string>)[k],22)}${esc(({fight:'Lively debate',slow_burn:'Slow burn',mystery:'Twisty',cry:'Big feelings',big_fantasy:'Dragons',short:'Weekend read'} as Record<string,string>)[k]||v)}</button>`).join('')}</div><h2 class="field-label">Books you loved</h2><div class="loved-covers">${favoriteBooks.map(b=>`<button data-loved="${esc(b.id)}" aria-label="Loved ${esc(b.t)}" aria-pressed="${taste.loved===b.id}">${bookCover(b.id,b.t)}${taste.loved===b.id?`<span class="loved-check">${icon('check')}</span>`:''}</button>`).join('')}</div><div id="book-hits">${bookHits()}</div><div class="taste-city"><h2 class="field-label">Where do you read?</h2>${cityPicker()}<span class="small">City only</span></div><h2 class="field-label">A little or a lot?</h2><div class="length-chips">${Object.entries({short:'Under 300 pages',mid:'300 to 450 pages',long:'A long, lovely read',any:'Any length'}).map(([k,v])=>`<button class="chip ${taste.length===k?'on':''}" data-length="${k}" aria-pressed="${taste.length===k}">${v}</button>`).join('')}</div><button class="primary" id="next">Find my next read</button></section>`;
 }
-function bookHits(){const selected=data.books.find(b=>b.id===taste.loved);return `${selected?`<p class="chosen">Your pick: ${esc(selected.t)} <button class="text-button" id="clear-loved">Change</button></p>`:''}${bookPicker('loved',false,taste.loved||'')}`;}
+function bookHits(){const selected=findBook(taste.loved||'');return `${selected?`<p class="chosen">Your pick: ${esc(selected.t)} <button class="text-button" id="clear-loved">Change</button></p>`:''}${bookPicker('loved',false,taste.loved||'')}`;}
 function visibleSavedClubs(){return Object.values(saved).flatMap(c=>{const live=data.clubs.find(x=>x.id===c.id);return live&&community.visible(live.club_id||live.id)?[live]:[];});}
 function savedView(){
   const clubs=visibleSavedClubs(),books=data.books.filter(b=>bookSaved.includes(b.id));
@@ -109,7 +109,7 @@ function render() {
 }
 function currentClub() { return data.clubs.find(c=>c.id===clubId&&community.visible(c.club_id||c.id))||null; }
 function renderBookDetail(){
-  const b=data.books.find(b=>b.id===bookDetailId);if(!b){bookDetailId=null;return;}
+  const b=findBook(bookDetailId||'');if(!b){bookDetailId=null;return;}
   const d=document.querySelector<HTMLDialogElement>('#detail')!;delete d.dataset.community;d.className='book-detail-sheet';d.dataset.bookDetail=b.id;
   d.innerHTML=`<div class="book-detail-top"><button id="close-book-detail" class="text-button">${icon('back')} Back</button><button class="text-button" data-book-save="${esc(b.id)}" aria-pressed="${bookSaved.includes(b.id)}">${icon('saved')} ${bookSaved.includes(b.id)?'Saved':'Save'}</button></div><div class="book-detail-cover">${bookCover(b.id,b.t)}${art('b-swoon','book-detail-art')}</div><div class="book-detail-copy"><h1 id="detail-title">${esc(b.t)}</h1><p>${esc(b.a)}${b.p?` · ${b.p} pages`:''}</p><div class="book-mood-chips">${(b.m||[]).map(m=>`<span class="chip">${esc(moods[m]||m.replaceAll('_',' '))}</span>`).join('')}</div><p class="book-note">${esc(why(rank(data.books,data.community,taste).find(r=>r.b.id===b.id)||{b,score:0,tasteS:0,lovedS:0,sequel:false},taste))}</p></div><div class="book-detail-actions"><button class="secondary" data-book-save="${esc(b.id)}" aria-pressed="${bookSaved.includes(b.id)}">${icon('saved')} ${bookSaved.includes(b.id)?'Saved':'Save book'}</button>${b.ol?ext(`https://openlibrary.org/works/${b.ol}`,'Read about this book'):'<p class="small">Book details saved with your selection.</p>'}</div>`;
   if(!d.open)d.showModal();d.oncancel=()=>{bookDetailId=null;delete d.dataset.bookDetail;};

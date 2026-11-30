@@ -28,10 +28,10 @@ test('manual fallback requires title and author and creates a valid metadata-fre
  const taste={moods:['fight'],length:null,loved:b.id};
  assert.doesNotThrow(()=>why(rank([b,curated],emptyCommunity(),taste)[0],taste));
 });
-test('books without mood or series metadata are safe in recommendations and feed parsing',()=>{
+test('outside books without mood or series metadata parse safely and stay out of recommendations',()=>{
  const b={id:'OL999W',t:'Another Story',a:'Reader',p:null,ol:'OL999W',c:null};
  assert.deepEqual(validateFeed('books',[b])[0].m,[]);
- assert.doesNotThrow(()=>why(rank([b,curated] as any,emptyCommunity(),{moods:['cry'],length:null,loved:curated.id})[0],{moods:[],length:null,loved:null}));
+ assert.deepEqual(rank([b,curated] as any,emptyCommunity(),{moods:['cry'],length:null,loved:curated.id}),[]);
 });
 test('offline, HTTP, malformed, and timed out searches quietly retain curated matches',async()=>{
  for(const request of [async()=>{throw Error('offline');},async()=>({docs:null}),()=>new Promise<never>(()=>{})]){

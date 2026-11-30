@@ -1,10 +1,12 @@
 // Port of src/read-next.js: same weights, sequel rules, and three recommendation slots.
 import type { Book, Community, Taste, Stat } from './domain.ts';
+import { isCatalogBookId } from './data.ts';
 export interface Ranked { b: Book; score: number; tasteS: number; lovedS: number; sequel: boolean; n?: Stat; next?: number; slot?: string }
 export const moods: Record<string, string> = { fight: 'Lively debate', slow_burn: 'Slow burn', mystery: 'A good mystery', cry: 'All the feelings', big_fantasy: 'Big fantasy', short: 'A weekend read' };
 const hash = (s: string) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0) / 4294967296; };
 const lenFit = (p: number | null, l: string | null) => !l || l === 'any' || !p ? 1 : l === 'short' ? p < 300 ? 1 : p < 350 ? .5 : 0 : l === 'mid' ? p >= 300 && p <= 450 ? 1 : p >= 250 && p <= 500 ? .5 : 0 : p > 450 ? 1 : p > 400 ? .5 : 0;
 export function rank(books: Book[], comm: Community, t: Taste): Ranked[] {
+  books=books.filter(b=>isCatalogBookId(b.id));
   const loved = books.find(b => b.id === t.loved), nat = new Map(comm.national.map(r => [r.book_id, r]));
   const next = new Map(comm.next.filter(r => r.from_book === loved?.id).map(r => [r.to_book, r.clubs]));
   const maxNext = Math.max(1, ...next.values()), maxClubs = Math.max(1, ...comm.national.map(r => r.clubs));
@@ -19,6 +21,7 @@ export function rank(books: Book[], comm: Community, t: Taste): Ranked[] {
   }).sort((a,b) => b.score-a.score);
 }
 export function picks(books: Book[], t: Taste, ranked: Ranked[]) {
+  ranked=ranked.filter(r=>isCatalogBookId(r.b.id));
   const loved = books.find(b => b.id === t.loved), out: Ranked[] = [], authors = new Set<string>();
   const ok = (r: Ranked) => !out.includes(r) && !authors.has(r.b.a) && !(r.sequel && out.some(o => o.sequel));
   const add = (r: Ranked | undefined, slot: string) => { if (r && ok(r)) { out.push({ ...r, slot }); authors.add(r.b.a); } };
