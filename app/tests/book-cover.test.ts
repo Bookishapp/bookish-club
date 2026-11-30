@@ -13,6 +13,7 @@ test('unknown book retains its actual title without substituting an unrelated co
   const markup = bookCover('unknown-book', '<My Book>');
   assert.match(markup, /&lt;My Book&gt;/);
   assert.doesNotMatch(markup, /<img/);
+  assert.match(markup,/cover-style-neutral/);
 });
 
 test('catalog covers retain the Open Library source when no bundled copy exists', () => {
@@ -22,4 +23,14 @@ test('catalog covers retain the Open Library source when no bundled copy exists'
 test('server cover metadata displays an unfamiliar current book with a safe fallback',()=>{
  assert.match(bookCover('new-book','A New Story','',{cover_url:'https://covers.openlibrary.org/b/id/123-M.jpg',cover_style:'green'}),/123-M.jpg/);
  assert.doesNotMatch(bookCover('new-book','A New Story','',{cover_url:'javascript:alert(1)'}),/<img/);
+});
+test('an explicit outside book id keeps its own cover when its title matches a classic',()=>{
+ data.books=[{id:'OL999W',t:'Emma',a:'A Different Author',c:98765,p:null,ol:'OL999W',m:[]}];
+ const markup=bookCover('OL999W','Emma');
+ assert.match(markup,/98765-M.jpg/);assert.doesNotMatch(markup,/cover-emma.png/);
+});
+test('an explicit unknown id cannot borrow a bundled book cover just from its title',()=>{
+ data.books=[{id:'the-midnight-library',t:'The Midnight Library',a:'Matt Haig',c:123,p:null,ol:null,m:[]}];
+ const markup=bookCover('OL888W','The Midnight Library','',{cover_url:'https://covers.openlibrary.org/b/id/98765-M.jpg'});
+ assert.match(markup,/98765-M.jpg/);assert.doesNotMatch(markup,/covers\/the-midnight-library.jpg/);
 });

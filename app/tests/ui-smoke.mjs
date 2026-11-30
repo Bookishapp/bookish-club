@@ -17,7 +17,7 @@ const virtualConsole = new VirtualConsole();
 virtualConsole.on('jsdomError',e=>errors.push(e.message));
 const nativeCalls=[],nativeStore=new Map();
 let locationAllowed=true,coarseLocationAllowed=false,notificationAllowed=true;
-async function launch(online=true,native=false,verified=false,api=null,hash='',platform='ios',skipWelcome=true) {
+async function launch(online=true,native=false,verified=false,api=null,hash='',platform='ios',skipWelcome=true,storedBooks=[]) {
   const dom = new JSDOM('<!doctype html><html><body><div id="app"></div><div id="toast"></div></body></html>',{url:`https://localhost/${hash}`,runScripts:'outside-only',virtualConsole,pretendToBeVisual:true});
   const w=dom.window;
   w.scrollTo=()=>{};
@@ -28,6 +28,7 @@ async function launch(online=true,native=false,verified=false,api=null,hash='',p
   w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
   w.HTMLDialogElement.prototype.close=function(){this.open=false;};
   w.AbortSignal=globalThis.AbortSignal;
+  w.localStorage.setItem('bookish.selectedBooks',JSON.stringify(storedBooks));
   if(!online){w.localStorage.setItem('bookish.saved',JSON.stringify({'secret-old':{id:'secret-old',name:'Old hidden canary',city:'Austin',state:'TX'}}));w.localStorage.setItem('bookish.feed',JSON.stringify({clubs:[{id:'secret-old',name:'Old hidden canary'}]}));}
   const publicClubs=feeds.clubs.map((c,i)=>({...c,verified:verified&&i===0}));
   const remoteValue=url=>String(url).includes('bookish-directory')?{ok:true,clubs:publicClubs}:String(url).includes('bookish-community')?feeds.community:null;
@@ -110,7 +111,7 @@ assert.ok([...w.document.querySelectorAll('.club-open .club-city')].every(p=>p.t
 click(w,'[data-view=map]');assert.ok(w.document.querySelector('.map-cluster[data-map-city="Chicago, IL"]'),'Map clusters identify city centers');
 click(w,'[data-tab=read]');await until(()=>w.document.querySelector('[data-mood]'));
 click(w,'[data-mood=big_fantasy]');click(w,'[data-length=any]');
-input(w,'#book-search','fourth');click(w,'[data-loved=fourth-wing]');click(w,'#next');
+input(w,'#book-search','fourth');click(w,'[data-book-hit="0"]');await until(()=>w.document.querySelector('[name=loved]')?.value==='fourth-wing');click(w,'#next');
 await until(()=>w.document.querySelector('.recommendation-hero'));
 assert.ok(w.document.querySelectorAll('.recommendation-hero, .book-shelf li').length>=3,'Recommendations include a hero and cover shelves');
 assert.match(w.document.querySelector('.recommendation-hero h2').textContent,/Iron Flame/);
@@ -338,3 +339,27 @@ assert.match(nativeCalls.filter(c=>c.plugin==='Share').at(-1).options.url,/https
 inviteAndroid.window.close();
 
 console.log('Android smoke passed: shared map, Back navigation, warm club links across refresh, auth-dialog replacement, and incoming invite intent.');
+
+const anyBook=await launch(),ab=anyBook.window;
+const originalBookFetch=ab.fetch;
+ab.fetch=async(url,options)=>String(url).startsWith('https://openlibrary.org/search.json?')?{ok:true,json:async()=>({docs:[{key:'/works/OL23166W',title:'East of Eden',author_name:['John Steinbeck'],number_of_pages_median:611,first_publish_year:1952,cover_i:11386937}]})}:originalBookFetch(url,options);
+click(ab,'[data-tab=read]');input(ab,'#book-search','east of eden');
+await until(()=>ab.document.querySelector('[data-book-results]')?.textContent.includes('John Steinbeck'));
+click(ab,'[data-book-hit="0"]');await until(()=>ab.document.querySelector('[name=loved]')?.value==='OL23166W');
+assert.match(ab.document.querySelector('.loved-covers').textContent||ab.document.querySelector('.loved-covers').innerHTML,/East of Eden/);
+assert.equal(JSON.parse(ab.localStorage.getItem('bookish.selectedBooks'))[0].t,'East of Eden');
+ab.fetch=async(url,options)=>String(url).startsWith('https://openlibrary.org/search.json?')?Promise.reject(Error('offline')):originalBookFetch(url,options);
+input(ab,'#book-search','fourth');assert.match(ab.document.querySelector('[data-book-results]').textContent,/Fourth Wing/);
+await new Promise(resolve=>setTimeout(resolve,350));assert.match(ab.document.querySelector('[data-book-results]').textContent,/Fourth Wing/);
+click(ab,'[data-book-add]');assert.match(ab.document.querySelector('[data-book-error]').textContent,/title and an author/);
+input(ab,'[data-book-title]','A Local Story');input(ab,'[data-book-author]','Our Author');click(ab,'[data-book-add]');
+await until(()=>ab.document.querySelector('[name=loved]')?.value.startsWith('manual-'));
+const selected=JSON.parse(ab.localStorage.getItem('bookish.selectedBooks'));
+assert.equal(selected.length,2);click(ab,'#next');await until(()=>ab.document.querySelector('.recommendation-hero'));
+anyBook.window.close();
+const restoredBook=await launch(true,false,false,null,'','ios',true,selected),rb=restoredBook.window;
+click(rb,'[data-tab=read]');
+assert.ok([...rb.document.querySelector('[name=loved]').options].some(o=>o.textContent==='East of Eden · John Steinbeck'));
+assert.ok([...rb.document.querySelector('[name=loved]').options].some(o=>o.textContent==='A Local Story · Our Author'));
+restoredBook.window.close();
+console.log('Any-book smoke passed: live East of Eden search, offline curated results, manual entry, recommendations, and restored metadata.');

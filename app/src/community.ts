@@ -3,7 +3,8 @@ import { esc } from './domain.ts';
 import { art, icon, spot } from './design.ts';
 import './community.css';
 import { requestJSON, requestText, shareClub, shareCard, isShareCancellation, saveCalendarFile, MessageCards, isNative, isIOS, shareBookSuggestion } from './native.ts';
-import { data } from './data.ts';
+import { data, rememberBook, serverBook } from './data.ts';
+import { bookPicker, bindBookPickers } from './book-picker.ts';
 import { bookCover, classicBooks } from './book-cover.ts';
 import { takePayload, takeCard, ReadingRequest, messageLink, uuid } from './tea.ts';
 import type { Take, Reading, ClubNotification } from './tea.ts';
@@ -60,7 +61,15 @@ const safeName=(v:any)=>esc(v||'Reader');
 const controls=(kind:string,id:string,label:string)=>`<button class="text-button" data-content="${esc(id)}" data-kind="${kind}" data-label="${esc(label)}">Report or block</button>`;
 const isHost=()=>home?.role==='host'||home?.role==='cohost';
 const bookTitle=(id:string)=>data.books.find(b=>b.id===id)?.t||classicBooks[id]?.title||'Book option';
-const pickBooks=(name:string,multiple=false)=>`<label>${multiple?'Choose two to four books':'Book'}<select name="${name}" ${multiple?'multiple required size="6"':'required'}>${data.books.map(b=>`<option value="${esc(b.id)}">${esc(b.t)} · ${esc(b.a)}</option>`).join('')}</select></label>`;
+const pickBooks=bookPicker;
+async function persistClubBooks(ids:string[]):Promise<string[]>{
+ const saved:string[]=[];
+ for(const id of ids){const book=data.books.find(b=>b.id===id);
+  if(!book)throw Error('Choose a book again.');
+  saved.push(/^(OL\d+W|manual-[0-9a-f-]{36})$/.test(id)?await client.rpc('bookish_register_book',{p_club:home!.club.id,p_book:book}):id);
+ }
+ return saved;
+}
 export const community={
  handles(b:HTMLElement){return featureHandles(b)||['sign-in','community-close','change-email','use-password','use-email','create-club','redeem-invite','account-settings','delete-account','reload-account','sign-out','rotate-invite','share-invite','back-club-home','moment-continue','moment-share','browse-clubs','new-meeting','edit-profile','blocked-members','back-settings','calendar-prev','calendar-next','club-switcher','meeting-calendar'].includes(b.id)||!!(b.dataset.home||b.dataset.roomTab||b.dataset.decide||b.dataset.ballot||b.dataset.closeVote||b.dataset.winner||b.dataset.content||b.dataset.calendarDate||b.dataset.meetingTime||b.dataset.meetingCalendar);},
  init(render:()=>void,notify:(s:string)=>void){redraw=render;toast=notify;const message=/^#message=(take|vote|meeting)\/([0-9a-f-]{36})$/i.exec(location.hash);if(message&&uuid.test(message[2])){pendingMessage={kind:message[1] as 'take'|'vote'|'meeting',id:message[2]};history.replaceState(null,'',location.pathname+location.search);afterAuth='message';page='auth';codeSent=false;}const match=/^#invite=([A-Z0-9]{6,12})$/i.exec(location.hash);if(match){inviteInput=match[1].toUpperCase();history.replaceState(null,'',location.pathname+location.search);afterAuth='invite';page='auth';}},
@@ -136,9 +145,9 @@ export const community={
   if(f.id==='account-report'){if(report!.kind==='club'&&!/^[0-9a-f-]{36}$/i.test(report!.id)){const detail=await client.rpc('bookish_club_detail',{p_ref:report!.id});if(!detail?.club_id)throw Error('This listing is unavailable. Refresh the directory and try again.');report!.id=detail.club_id;}await client.rpc('bookish_content_action',{p_kind:report!.kind,p_id:report!.id,p_action:get('action'),p_reason:get('action')==='report'?requiredReason(get('reason')):null});await reload();const was=report!.kind;page=null;home=null;redraw();toast(was==='member'?'This reader is hidden from your reading room.':'Thank you. This content is hidden from your reading room.');}
   if(f.id==='room-privacy'){await client.rpc('bookish_set_visibility',{p_club:home!.club.id,p_visibility:get('visibility')});home!.club.visibility=get('visibility');show();toast('Club privacy saved.');}
   if(f.id==='room-rating'){await saveBookRating((name,args)=>client.rpc(name,args),home!.club.id,ratingBook.id,{hearts:Number(get('hearts')),take:get('take'),anonymous:get('anonymous')==='true'});delete drafts[draftKey(f.id)];await loadLibrary();page='shelf';show();toast('Your rating is on the shelf.');}
-  if(f.id==='room-book'){await client.rpc('bookish_set_current_book',{p_club:home!.club.id,p_book:get('book')});await openHome(home!.club.id);tabHome='home';show();}
+  if(f.id==='room-book'){const [book]=await persistClubBooks([get('book')]);await client.rpc('bookish_set_current_book',{p_club:home!.club.id,p_book:book});await openHome(home!.club.id);tabHome='home';show();}
   if(f.id==='room-meeting'){await client.rpc(editingMeeting?'bookish_edit_meeting':'bookish_schedule_meeting',{...(editingMeeting?{p_meeting:editingMeeting.id,p_cancel:false}:{p_club:home!.club.id}),p_starts:new Date(get('starts')).toISOString(),p_title:get('title'),p_location:get('location'),p_stop:get('stop')===''?null:Number(get('stop'))});await openHome(home!.club.id);tabHome='meet';await loadMeetings();show();}
-  if(f.id==='room-vote'){const books=values.getAll('books').map(String);if(books.length<2||books.length>4)throw Error('Choose two to four books for the table.');await client.rpc('bookish_open_vote',{p_club:home!.club.id,p_closes:new Date(get('closes')).toISOString(),p_books:books,p_chat:false});await openHome(home!.club.id);tabHome='votes';show();}
+  if(f.id==='room-vote'){const books=values.getAll('books').map(String);if(books.length<2||books.length>4)throw Error('Choose two to four books for the table.');await client.rpc('bookish_open_vote',{p_club:home!.club.id,p_closes:new Date(get('closes')).toISOString(),p_books:await persistClubBooks(books),p_chat:false});await openHome(home!.club.id);tabHome='votes';show();}
   if(f.id==='room-city'){await client.rpc('bookish_set_club_city',{p_club:home!.club.id,p_city:get('city'),p_state:get('state').toUpperCase()});await openHome(home!.club.id);tabHome='manage';show();}
   if(f.id==='room-visibility'){await client.rpc('bookish_set_visibility',{p_club:home!.club.id,p_visibility:get('visibility')});await openHome(home!.club.id);tabHome='manage';show();}
  delete drafts[draftKey(f.id)];
@@ -158,6 +167,9 @@ async function openHome(id:string){
  if(generation!==privateGeneration||owner!==client.user?.id)return;
  if(!loaded?.club)throw Error('This club is unavailable. Refresh your clubs and try again.');
  const queue=loaded.role==='host'||loaded.role==='cohost'?await client.rpc('bookish_join_queue',{p_club:id}):[];
+ if(loaded.current_book)await rememberBook(serverBook(loaded.current_book));
+ const bookIds=[...new Set((loaded.votes||[]).flatMap(v=>v.options?.map((o:any)=>o.book_id)||[]))] as string[];
+ if(bookIds.length){const query=new URLSearchParams({select:'id,title,authors,pages,first_year,ol_work_id,cover_id,moods,series_key,series_pos',id:`in.(${bookIds.map(id=>JSON.stringify(id)).join(',')})`});const rows=await client.read('bookish_books',query.toString());for(const book of rows)await rememberBook(serverBook(book));}
  const tallies:Record<string,AnonymousVote>={};for(const vote of loaded.votes||[])tallies[vote.id]=await loadAnonymousVote((name,args)=>client.rpc(name,args),vote.id);
  if(generation!==privateGeneration||owner!==client.user?.id)return;
  home=loaded;clearFeatures();page='home';tabHome='tea';invite='';notice='';requests=queue;votes=tallies;
@@ -175,7 +187,7 @@ function show(){
  const roomHeader=(page==='home'&&home&&tabHome!=='members')||page==='log'||page==='composer';
  const top=roomHeader?`<div class="community-top room-top"><button id="club-switcher" class="room-top-switcher"><span class="room-cup">${spot('tea',23)}</span><span id="detail-title">${esc(home!.club.name)}</span>${icon('chevd')}</button><button id="open-notifications" class="notification-bell" aria-label="Notifications">${icon('bell')}</button><button id="open-menu" class="community-back" aria-label="Open menu">${icon('list')}</button><details class="room-section-menu"><summary class="sr-only">Club tools</summary><div><button data-room-tab="members">Members</button>${isHost()?'<button data-room-tab="manage">Host desk</button>':''}<button id="account-settings">Settings</button><button id="club-switcher">Switch clubs</button></div></details></div>`:`<div class="community-top"><button id="${['profile','blocked'].includes(page)?'back-settings':home&&['privacy','rating','shelf','recommendations','widgets','menu','meeting','notifications','thread','card','message'].includes(page)||page==='home'&&tabHome==='members'?'back-club-home':'community-close'}" class="community-back" aria-label="Back">${icon('back')}</button><h1 id="detail-title" class="community-nav-title" tabindex="-1">${titles[page]||''}</h1>${page==='notifications'?'<button id="mark-all-read" class="text-button">Mark all read</button>':page==='meeting'?'<button type="submit" form="room-meeting" class="text-button">Save</button>':page==='home'&&tabHome==='members'?'<button id="open-menu" class="community-back" aria-label="Invite and club menu">'+icon('plus')+'</button>':'<span class="community-top-spacer"></span>'}</div>`;
  d.innerHTML=top+`<div class="community-content">${featureError?`<p class="feature-error" role="status">${esc(featureError)}</p>`:''}${body()}</div>${page==='home'?roomNavigation():''}`;
- restoreDrafts(d);bindFeatureForms(d);
+ restoreDrafts(d);bindFeatureForms(d);bindBookPickers(d);
  const list=d.querySelector<HTMLInputElement>('#list-club'),visibilitySelect=d.querySelector<HTMLSelectElement>('select[name=visibility]');if(list&&visibilitySelect){let listedValue=visibilitySelect.value==='open'?'open':'private';list.checked=visibilitySelect.value!=='hidden';list.onchange=()=>{if(list.checked)visibilitySelect.value=listedValue;else{if(visibilitySelect.value!=='hidden')listedValue=visibilitySelect.value;visibilitySelect.value='hidden';}};visibilitySelect.onchange=()=>{list.checked=visibilitySelect.value!=='hidden';if(list.checked)listedValue=visibilitySelect.value;};}
  const starts=d.querySelector<HTMLInputElement>('#meeting-starts');if(starts){const sync=()=>{for(const b of d.querySelectorAll<HTMLElement>('[data-calendar-date]'))b.setAttribute('aria-pressed',String(b.dataset.calendarDate===starts.value.split('T')[0]));for(const b of d.querySelectorAll<HTMLElement>('[data-meeting-time]'))b.setAttribute('aria-pressed',String(b.dataset.meetingTime===starts.value.split('T')[1]));};starts.oninput=sync;sync();}
  for(const image of d.querySelectorAll<HTMLImageElement>('.community-book-cover img')){image.addEventListener('error',()=>image.remove());image.addEventListener('load',()=>{if(image.naturalWidth<10)image.remove();});}

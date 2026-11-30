@@ -6,7 +6,7 @@ export interface Club {
   source_name: string | null; source_url: string | null; last_seen: string;
   lat: number | null; lng: number | null; verified: boolean; city_path?: string;
 }
-export interface Book { id: string; t: string; a: string; p: number | null; ol: string | null; c: number | null; m: string[]; s?: [string, number] }
+export interface Book { id: string; t: string; a: string; p: number | null; year?:number; ol: string | null; c: number | null; m: string[]; s?: [string, number] }
 export interface Stat { book_id: string; clubs: number; mean_pour?: number; finish_rate?: number; city?: string; state?: string }
 export interface Community { national: Stat[]; city: Stat[]; state: Stat[]; next: { from_book: string; to_book: string; clubs: number }[] }
 export interface Taste { moods: string[]; length: string | null; loved: string | null }
@@ -57,9 +57,10 @@ export function validateFeed(kind: string, value: unknown): Club[] | Book[] | Co
     if (!v || typeof v !== 'object' || !str(v.id, 80) || seen.has(v.id)) throw new Error(`${kind} schema`);
     seen.add(v.id);
     if (kind === 'books') {
-      if (!str(v.t) || !str(v.a) || !Array.isArray(v.m)) throw new Error('books schema');
+      if (!str(v.t) || !str(v.a)) throw new Error('books schema');
       return { id: str(v.id, 80), t: str(v.t), a: str(v.a), p: typeof v.p === 'number' ? v.p : null,
         ol: /^OL\d+W$/.test(v.ol) ? v.ol : null, c: Number.isSafeInteger(v.c) && v.c > 0 ? v.c : null, m: strings(v.m),
+        ...(Number.isSafeInteger(v.year)&&v.year>0?{year:v.year}:{}),
         ...(Array.isArray(v.s) && typeof v.s[0] === 'string' && Number.isFinite(v.s[1]) ? { s: [v.s[0], v.s[1]] as [string, number] } : {}) };
     }
     if (!str(v.name) || !str(v.city) || !/^[A-Z]{2}$/.test(v.state)) throw new Error('clubs schema');

@@ -53,3 +53,46 @@ if(release)release();await refreshing;t.w.fetch=freshFetch;
 let newerBook=false;const historicalFetch=t.w.fetch;t.w.fetch=async(url,options={})=>{const response=await historicalFetch(url,options);const result=JSON.parse(await response.text());if(String(url).endsWith('bookish_message_card'))result.book={id:'historical-book',title:'Our previous club book'};if(newerBook&&String(url).endsWith('bookish_club_home'))result.current_book={id:'new-current-book',title:'A new chapter',authors:[]};return{...response,text:async()=>JSON.stringify(result)};};
 await t.ui.openMessage('bookish://message/take/70000000-0000-4000-8000-000000000003');await t.click('[data-message-club]');await t.click('#reply-take');t.input('[name=body]','Historical draft survives.');t.input('[name=page]','180');t.api.failNext('bookish_create_take');await t.submit('#room-take');newerBook=true;await t.submit('#account-email');t.input('#email-code','0123');await t.submit('#account-code');assert.equal(t.select('#room-take [name=body]').value,'Historical draft survives.','Historical drafts stay keyed to the conversation book after the current book changes');
 t.dom.window.close();console.log('Tea and hosting interaction checks passed.');
+
+const sharedBooks=new Map();let pickedBook=null,nominees=[];
+function attachBooks(context){
+ const respond=context.api.respond.bind(context.api);
+ context.api.respond=async(url,body={},method='GET')=>{
+  const path=new URL(url).pathname;
+  if(path.endsWith('/bookish_books'))return [...sharedBooks.values()];
+  if(path.endsWith('/bookish_register_book')){const b=body.p_book;sharedBooks.set(b.id,{id:b.id,title:b.t,authors:[b.a],pages:b.p??null,first_year:b.year??null,ol_work_id:b.ol??null,cover_id:b.c??null,moods:[]});return b.id;}
+  if(path.endsWith('/bookish_set_current_book')){pickedBook=sharedBooks.get(body.p_book);return null;}
+  if(path.endsWith('/bookish_open_vote')){nominees=body.p_books;return '50000000-0000-4000-8000-000000000001';}
+  if(path.endsWith('/bookish_vote_tally'))return nominees.map((id,i)=>({option_id:`60000000-0000-4000-8000-00000000000${i+1}`,book_id:id,ballots:0}));
+  const result=await respond(url,body,method);
+  if(path.endsWith('/bookish_club_home'))return {...result,current_book:pickedBook||result.current_book,votes:nominees.length?[{...result.votes[0],options:nominees.map(id=>({book_id:id})),closes_at:new Date(Date.now()+3600000).toISOString()}]:[]};
+  return result;
+ };
+ const fetch=context.w.fetch;
+ context.w.fetch=async(url,options)=>String(url).startsWith('https://openlibrary.org/search.json?')?{ok:true,json:async()=>({docs:[{key:'/works/OL23166W',title:'East of Eden',author_name:['John Steinbeck'],cover_i:11386937}]})}:fetch(url,options);
+}
+async function enterBookClub(context){
+ context.input('#email-code','0123');await context.submit('#account-code');context.input('[name=display_name]','Alex');
+ for(const name of ['adult','terms'])context.select(`[name=${name}]`).checked=true;await context.submit('#account-terms');
+ const open=context.w.document.createElement('button');open.dataset.home='10000000-0000-4000-8000-000000000001';await context.ui.click(open);
+}
+async function waitForBook(fn){for(let i=0;i<100;i++){if(fn())return;await new Promise(resolve=>setTimeout(resolve,10));}throw Error('Book picker result did not arrive');}
+const hostBooks=await launch();attachBooks(hostBooks);await enterBookClub(hostBooks);
+await hostBooks.click('[data-room-tab=manage]');hostBooks.input('#room-book [data-book-query]','east of eden');
+await waitForBook(()=>hostBooks.w.document.querySelector('[data-book-hit]'));
+hostBooks.select('[data-book-hit]').click();await waitForBook(()=>hostBooks.select('#room-book [name=book]').value==='OL23166W');
+await hostBooks.submit('#room-book');assert.match(hostBooks.select('.reading-book').textContent,/East of Eden/);
+await hostBooks.click('[data-room-tab=votes]');
+hostBooks.input('#room-vote [data-book-query]','east of eden');hostBooks.select('[data-book-hit]').click();
+await waitForBook(()=>[...hostBooks.select('#room-vote [name=books]').selectedOptions].some(o=>o.value==='OL23166W'));
+hostBooks.input('#room-vote [data-book-title]','Our Local Story');hostBooks.input('#room-vote [data-book-author]','Local Author');hostBooks.select('[data-book-add]').click();
+await waitForBook(()=>hostBooks.select('#room-vote [name=books]').selectedOptions.length===2);
+hostBooks.input('#room-vote [name=closes]','2030-01-01T18:00');await hostBooks.submit('#room-vote');
+assert.match(hostBooks.select('.room-votes').textContent,/Our Local Story/);
+assert.match(hostBooks.select('.room-votes').textContent,/Local Author/);hostBooks.dom.window.close();
+const memberBooks=await launch('member');attachBooks(memberBooks);await enterBookClub(memberBooks);
+await memberBooks.click('[data-room-tab=home]');
+assert.match(memberBooks.select('.reading-book').textContent,/East of Eden/);
+await memberBooks.click('[data-room-tab=votes]');assert.match(memberBooks.select('.room-votes').textContent,/Our Local Story/);
+assert.match(memberBooks.select('.room-votes').textContent,/Local Author/);memberBooks.dom.window.close();
+console.log('Any-book club checks passed: live current-book selection, manual vote nomination, and another member loading shared book metadata.');
