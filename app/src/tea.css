@@ -104,6 +104,7 @@
 #detail[data-community] .floating-action{bottom:75px}
 #detail[data-community] .log-cancel{position:absolute;right:22px;top:10px;z-index:2;background:var(--card);border-radius:16px;padding:6px 10px;min-height:38px}
 .cover-style-green .cover-fallback{background:var(--green2)}.cover-style-pink .cover-fallback{background:#b44263}.cover-style-yellow .cover-fallback{background:#946b23}
+.cover-style-neutral .cover-fallback{background:#e8e4db;color:#343b36}
 #detail[data-community] .tea-sections{display:none}
 .room-section-menu{flex:1;min-width:0;position:relative}.room-section-menu>summary{list-style:none;cursor:pointer;min-height:40px;display:flex;align-items:center;justify-content:flex-end}.room-section-menu>summary::-webkit-details-marker{display:none}.room-section-menu>div{position:absolute;top:45px;right:0;min-width:180px;display:grid;background:var(--card);box-shadow:var(--shadow-sheet);border:1px solid var(--line);border-radius:12px;z-index:15;padding:8px}
 .room-section-menu>div button{background:none;border:0;padding:10px;text-align:left;min-height:40px;font-weight:800;font-size:12px;color:var(--ink)}

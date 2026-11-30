@@ -40,3 +40,21 @@ test('private calendar downloads use a refreshed bearer header and a resource-on
  await client.verify('reader@example.com','123456');const file=await client.calendar('10000000-0000-4000-8000-000000000001');assert.match(file,/BEGIN:VCALENDAR/);const last=calls.at(-1);assert.equal(last.method,'GET');assert.equal(last.token,'access');assert.ok(!last.path.includes('access'));assert.equal(last.body,undefined);
  await assert.rejects(client.calendar('bad?access_token=secret'));
 });
+
+test('private book metadata is purged on logout, deletion, and membership departure',async()=>{
+ const {rememberBook,findBook,clearSelectedBooks}=await import('../src/data.ts');
+ const {readStore}=await import('../src/native.ts');
+ const saved=new Map<string,string>();
+ Object.defineProperty(globalThis,'localStorage',{value:{getItem:(key:string)=>saved.get(key)??null,setItem:(key:string,value:string)=>saved.set(key,value)},configurable:true});
+ for(const action of ['logout','delete','leave','removed']){
+  let memberships=[{id:'club'}];
+  const client=new AccountClient(async(path)=>path.endsWith('bookish_my_clubs')?memberships:{ok:true,session},()=>0,clearSelectedBooks);
+  await client.verify('reader@example.com','0123');await client.rpc('bookish_my_clubs');
+  await rememberBook({id:'OL555W',t:'Private title',a:'Author',p:null,ol:'OL555W',c:null,m:[]});
+  if(action==='logout')await client.signOut();
+  if(action==='delete')await client.edge('bookish-delete-account');
+  if(action==='leave'){memberships=[];await client.rpc('bookish_my_clubs');}
+  if(action==='removed')await client.rpc('bookish_remove_member',{p_club:'club',p_user:'reader'});
+  assert.equal(findBook('OL555W'),undefined,action);assert.deepEqual(await readStore('selectedBooks',[]),[],action);
+ }
+});

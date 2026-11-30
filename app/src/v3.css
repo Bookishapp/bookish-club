@@ -268,3 +268,13 @@ h1,h2,h3{font-weight:700}
 #detail[data-community=shelf] .shelf-history article>div>small{padding-top:1px;min-height:14px;line-height:12px}
 #detail[data-community=shelf] .v3-bottom{min-height:56px;padding:10px 15px;gap:9px;font-size:14px}
 #detail[data-community=shelf] .v3-bottom>img{width:21px;height:24px;object-fit:contain;flex:none}
+
+/* Reserve each search cover slot so metadata and touch targets never move. */
+.search-hits button{display:flex;align-items:center;gap:12px;min-height:87px}
+.search-book-copy{min-width:0;flex:1;overflow-wrap:anywhere}
+.search-book-copy strong{font-weight:800}
+.search-hits .search-book-cover{width:42px;height:63px;background:var(--book-color,#e8e4db);box-shadow:inset 3px 0 0 #0002,0 2px 4px #0002}
+.search-hits .search-book-cover>.cover-fallback{visibility:visible;background:transparent;color:transparent;font-size:0}
+.search-hits .search-book-cover>img{position:absolute;inset:0;opacity:0;transition:opacity .18s ease;object-fit:cover}
+.search-hits .search-book-cover>img.is-loaded{opacity:1}
+@media(prefers-reduced-motion:reduce){.search-hits .search-book-cover>img{transition:none}}

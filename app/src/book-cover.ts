@@ -1,5 +1,6 @@
-import { data } from './data.ts';
-import { esc } from './domain.ts';
+import { data, findBook } from './data.ts';
+import { esc, googleBookCover } from './domain.ts';
+import type { Book } from './domain.ts';
 import { appAsset } from './paths.ts';
 
 // Identification thumbnails from the approved art and the existing Open Library
@@ -82,13 +83,14 @@ export const classicBooks:Record<string,{title:string;author:string;color:string
  'little-women':{title:'Little Women',author:'Louisa May Alcott',color:'yellow'},
  'sense-and-sensibility':{title:'Sense and Sensibility',author:'Jane Austen',color:'lilac'}
 };
-export function bookCover(id?:string,title='',className='',metadata?:{cover_url?:string|null;cover_style?:string}):string {
-  const classic=classicBooks[id||'']||Object.values(classicBooks).find(b=>b.title.toLowerCase()===title.toLowerCase());
-  if(classic){const key=Object.keys(classicBooks).find(k=>classicBooks[k]===classic)!;return `<span role="img" aria-label="Cover of ${esc(classic.title)}" class="community-book-cover v3-approved-cover ${esc(className)}"><img src="${appAsset('v3/cover-'+key+'.png')}" alt="" loading="lazy"></span>`;}
-  const book=data.books.find(b=>b.id===id||!!title&&b.t.toLowerCase()===title.toLowerCase());
-  const key=book?.id||(id&&bundled[id]?id:Object.keys(bundled).find(k=>bundled[k].toLowerCase()===title.toLowerCase()));
+export function bookCover(id?:string,title='',className='',metadata?:{cover_url?:string|null;cover_style?:string},result?:Book):string {
+  const book=result||(id?findBook(id):undefined)||data.books.find(b=>b.id===id||!id&&!!title&&b.t.toLowerCase()===title.toLowerCase());
+  const color=book?.style?.cb&&/^#[0-9a-f]{6}$/i.test(book.style.cb)?book.style.cb:'#e8e4db';
+  const classic=classicBooks[id||'']||(!id?Object.values(classicBooks).find(b=>b.title.toLowerCase()===title.toLowerCase()):undefined);
+  if(classic){const key=Object.keys(classicBooks).find(k=>classicBooks[k]===classic)!;return `<span style="--book-color:${color}" role="img" aria-label="Cover of ${esc(classic.title)}" class="community-book-cover v3-approved-cover ${esc(className)}"><img src="${appAsset('v3/cover-'+key+'.png')}" alt="" loading="lazy"></span>`;}
+  const key=book?.id||(id&&bundled[id]?id:!id?Object.keys(bundled).find(k=>bundled[k].toLowerCase()===title.toLowerCase()):undefined);
   const name=book?.t||title||(key?bundled[key]:'Book cover unavailable');
   const remote=metadata?.cover_url&&/^https:\/\/covers\.openlibrary\.org\/b\/id\/[0-9]+-[SML]\.(?:jpg|webp)(?:\?default=false)?$/.test(metadata.cover_url)?metadata.cover_url:null;
-  const source=key&&bundled[key]?appAsset(`covers/${key}.jpg`):remote||(book?.c?`https://covers.openlibrary.org/b/id/${book.c}-M.jpg?default=false`:null);
-  return `<span class="community-book-cover ${esc(className)} cover-style-${esc(['green','wine','pink','yellow'].includes(metadata?.cover_style||'')?metadata!.cover_style!:'wine')}"><span class="cover-fallback">${esc(name)}</span>${source?`<img src="${source}" alt="Cover of ${esc(name)}" loading="lazy">`:''}</span>`;
+  const source=key&&bundled[key]?appAsset(`covers/${key}.jpg`):remote||googleBookCover(book?.cover)||(book?.c?`https://covers.openlibrary.org/b/id/${book.c}-M.jpg?default=false`:null);
+  return `<span style="--book-color:${color}" class="community-book-cover ${esc(className)} cover-style-${esc(['green','wine','pink','yellow'].includes(metadata?.cover_style||'')?metadata!.cover_style!:'neutral')}"><span class="cover-fallback">${esc(name)}</span>${source?`<img src="${esc(source)}" alt="Cover of ${esc(name)}" loading="lazy">`:''}</span>`;
 }

@@ -70,6 +70,16 @@ test('recommendations use opted-in ratings from three independent established cl
  assert.deepEqual(await f.rpc(host,'bookish_recommendations',[f.club]),[]);
  await f.q("delete from bookish_club_books where club_id=$1 and book_id='yellowface'",[f.club]);
  const recs=await f.rpc(host,'bookish_recommendations',[f.club]);assert.equal(recs.length,1);assert.equal(recs[0].book.id,'yellowface');assert.equal(recs[0].mean_hearts,5);assert.equal(recs[0].clubs,3);assert.equal(recs[0].because_book.id,'fourth-wing');
+ // Even strongly rated outside books must never enter recommendation results.
+ for(const id of ['OL999777W','manual-12345678-1234-4234-8234-000000000077']){
+  await f.q("insert into public.bookish_books(id,title,authors) values($1,'Outside favorite',array['Author'])",[id]);
+  for(const cid of clubs){
+   await f.q("insert into public.bookish_club_books(club_id,book_id,status,finished_at) values($1,$2,'finished',current_date)",[cid,id]);
+   const members=await f.q('select user_id from public.bookish_members where club_id=$1',[cid]);
+   for(const {user_id} of members)await f.rpc(user_id,'bookish_rate_book',[cid,id,5,'',true]);
+  }
+ }
+ assert.deepEqual((await f.rpc(host,'bookish_recommendations',[f.club])).map(r=>r.book.id),['yellowface']);
  const serialized=JSON.stringify(recs);for(const id of [...clubs,...own])assert.ok(!serialized.includes(id));assert.ok(!serialized.includes('user_id'));
  // Removing one club from public sharing drops the aggregate below the floor.
  await f.q('update bookish_members set ratings_public=false where club_id=$1',[clubs[0]]);assert.deepEqual(await f.rpc(host,'bookish_recommendations',[f.club]),[]);

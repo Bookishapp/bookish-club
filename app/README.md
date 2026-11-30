@@ -76,3 +76,22 @@ client filtering alone does not make votes anonymous. Fetch totals and own choic
 again after casting, and retry a load if concurrent changes cause an inconsistent
 snapshot. Do not introduce voter lists, avatars, names, ballot-table subscriptions,
 identity-bearing cache entries, or creator/admin exceptions during integration.
+
+Book search displays curated matches on the first keystroke, then searches Open
+Library and Google Books after a 150 ms debounce. Provider responses append in
+arrival order, duplicates use normalized title and first author, and cover images
+load independently. Google-only selections use the existing title/author book
+registration path. Their thumbnails are saved locally; shared entries can use the
+neutral cover placeholder. The existing any-book migration is still required.
+
+Run `npm run measure:book-search` for live API timings in an isolated normal
+Google Chrome instance. It measures the production picker from an input event to
+two animation frames after the first row appears, with covers held pending.
+For environments that cannot launch headless Chrome, run
+`node scripts/measure-book-search.mjs --serve`, open the printed local URL in
+Google Chrome, and choose **Measure three searches**. The browser harness uses
+the actual picker with live APIs. These measurements include the debounce and a
+cold in-memory query cache. Live quota errors and timeouts appear in the output.
+`node --experimental-strip-types scripts/measure-book-search.mjs --dom` provides
+a separately labeled DOM-ready measurement without a browser. It cannot verify
+paint timing. None of these scripts authenticates or writes to shared services.
