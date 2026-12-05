@@ -5,8 +5,11 @@ import { JSDOM } from '../app/node_modules/jsdom/lib/api.js';
 import { STORE_URLS } from './store-downloads.mjs';
 const root = new URL('../dist/', import.meta.url);
 
-test('unreleased Android artwork is not publicly served', () => {
-  if (!STORE_URLS.googlePlay) assert.equal(fs.existsSync(new URL('img/get-it-on-google-play.png', root)), false);
+test('published Google Play artwork is served as a real PNG', () => {
+  const image = fs.readFileSync(new URL('img/get-it-on-google-play.png', root));
+  assert.equal(image.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+  assert.equal(image.readUInt32BE(16), 646);
+  assert.equal(image.readUInt32BE(20), 250);
 });
 
 test('every generated page includes one accessible store block and only configured store destinations', async () => {
@@ -25,7 +28,11 @@ test('every generated page includes one accessible store block and only configur
     assert.equal(blocks.length, 1, entry);
     assert.equal(blocks[0].getAttribute('aria-label'), 'Get the app', entry);
     if (entry === 'app/index.html') assert.equal(blocks[0].parentElement, doc.body, 'app rerenders must preserve the web-only install block');
-    if (!STORE_URLS.googlePlay) assert.match(blocks[0].textContent, /Android is coming soon\./, entry);
+    assert.doesNotMatch(blocks[0].textContent, /coming soon/i, entry);
+    const play = blocks[0].querySelector('a[href*="play.google.com"]');
+    assert.equal(play?.href, 'https://play.google.com/store/apps/details?id=com.meetbookish.app', entry);
+    assert.equal(play.querySelector('img')?.alt, 'Get it on Google Play', entry);
+    assert.equal(doc.querySelectorAll('a[href*="play.google.com"]').length, entry === 'index.html' ? 2 : 1, entry);
     const apple = blocks[0].querySelector('a[href*="apps.apple.com"]');
     assert.equal(apple?.href, STORE_URLS.appStore, entry);
     assert.equal(apple.querySelector('img')?.alt, 'Download on the App Store', entry);

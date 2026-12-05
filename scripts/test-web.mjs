@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
 import { JSDOM } from '../app/node_modules/jsdom/lib/api.js';
-import { STORE_URLS } from './store-downloads.mjs';
 const root = new URL('../dist/', import.meta.url);
 
 test('every generated Bookish page offers working routes without launch placeholders', () => {
@@ -10,8 +9,7 @@ test('every generated Bookish page offers working routes without launch placehol
     if (!entry.endsWith('.html')) continue;
     const body = fs.readFileSync(new URL(entry, root), 'utf8');
     const content = body.replace(/<(style|script)\b[^>]*>[\s\S]*?<\/\1>/gi, '');
-    const withoutAndroid = content.replace(/Android is coming soon\./g, '');
-    assert.equal(withoutAndroid.match(/coming soon|waitlist/i)?.[0] ?? null, null, entry);
+    assert.equal(content.match(/coming soon|waitlist/i)?.[0] ?? null, null, entry);
     assert.doesNotMatch(content, /\$\d|data-checkout|stripe\.com|buy\.stripe/i, entry);
   }
   const doc = new JSDOM(fs.readFileSync(new URL('index.html', root), 'utf8')).window.document;
@@ -26,7 +24,15 @@ test('every generated Bookish page offers working routes without launch placehol
   assert.ok(storeLinks[1].closest('[data-store-downloads]'), 'second download belongs in the shared block');
   assert.ok(doc.querySelector('[data-store-downloads] + footer'), 'download appears above the footer');
   assert.equal(doc.querySelector('meta[name="apple-itunes-app"]')?.content, 'app-id=6823470101');
-  assert.equal(doc.querySelector('a[href*="play.google.com"]')?.href ?? '', STORE_URLS.googlePlay, 'Android availability follows config');
+  const playLinks = [...doc.querySelectorAll('a[href*="play.google.com"]')];
+  assert.equal(playLinks.length, 2, 'homepage offers Google Play in the hero and shared block');
+  for (const link of playLinks) {
+    assert.equal(link.href, 'https://play.google.com/store/apps/details?id=com.meetbookish.app');
+    assert.equal(link.querySelector('img')?.alt, 'Get it on Google Play');
+  }
+  assert.ok(playLinks[0].closest('.hero-actions'));
+  assert.equal(playLinks[0].parentElement, storeLinks[0].parentElement, 'hero badges share a wrapping row');
+  assert.ok(playLinks[1].closest('[data-store-downloads]'));
 });
 
 test('deployed web app has its own bundle and all local assets resolve under its prefix', () => {

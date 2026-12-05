@@ -1,15 +1,13 @@
-// Keep Google Play empty until public; add verified badge artwork with its launch.
+// Direct links to the published apps, with official store badge artwork.
 export const STORE_URLS = Object.freeze({
   appStore: 'https://apps.apple.com/us/app/bookish-book-club-night/id6823470101',
-  googlePlay: '',
+  googlePlay: 'https://play.google.com/store/apps/details?id=com.meetbookish.app',
 });
 
 const esc = value => String(value).replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
 
 export function renderStoreDownloads(base = '', stores = STORE_URLS) {
-  const android = stores.googlePlay
-    ? `<a class="store-downloads__badge store-downloads__play" href="${esc(stores.googlePlay)}"><img src="${base}/img/get-it-on-google-play.png" alt="Get it on Google Play" width="191" height="74"></a>`
-    : '<p class="store-downloads__android">Android is coming soon.</p>';
+  const android = `<a class="store-downloads__badge store-downloads__play" href="${esc(stores.googlePlay)}"><img src="${base}/img/get-it-on-google-play.png" alt="Get it on Google Play" width="191" height="74"></a>`;
   return `<section id="get-app" class="store-downloads" data-store-downloads aria-label="Get the app">
 <h2 class="store-downloads__title">Get the app</h2>
 <p class="store-downloads__intro">Keep your book club close.</p>
@@ -25,9 +23,8 @@ export const STORE_CSS = `
 .store-downloads__platforms{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 20px}
 .store-downloads .store-downloads__badge{display:inline-flex;flex:none;padding:12px;line-height:0;transform:none;background:none;border:0;box-shadow:none}
 .store-downloads .store-downloads__badge img{display:block;width:auto;height:48px;max-width:none;margin:0;border:0;border-radius:0;transform:none;filter:none;box-shadow:none}
-.store-downloads .store-downloads__play{padding:2px}
-.store-downloads .store-downloads__play img{height:74px}
-.store-downloads .store-downloads__android{margin:12px;color:#351722;font:400 16px/1.5 system-ui,sans-serif}
+.store-downloads .store-downloads__play{padding:12px;overflow:hidden}
+.store-downloads .store-downloads__play img{height:71.4px;margin:-11.7px}
 .store-downloads__badge:focus-visible{outline:3px solid #651d32;outline-offset:2px}
 @media print{.store-downloads{display:none}}
 `;

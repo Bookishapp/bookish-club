@@ -595,7 +595,7 @@ ${R.categories.map(([id, name, intro]) => {
 <h2>Keep the club going</h2>
 <ul>
 <li><strong>Set the next date before anyone leaves.</strong> The easiest time to plan the next night is while everyone is still in the room. Settle a date, a host, and a short list of books before the dishes.</li>
-<li><strong>Vote on the next book.</strong> Three options, no more. Any more and the thread goes on for a week. If your club already plans in a group text, Bookish keeps the date, the RSVPs, and the next-book vote in one place, with a card you can drop into that chat. It's free for iPhone on the <a href="#get-app">App Store</a>.</li>
+<li><strong>Vote on the next book.</strong> Three options, no more. Any more and the thread goes on for a week. If your club already plans in a group text, Bookish keeps the date, the RSVPs, and the next-book vote in one place, with a card you can drop into that chat. It's free on the <a href="#get-app">App Store and Google Play</a>.</li>
 <li><strong>Start a tradition.</strong> A shared notebook where each host writes one line about the night, a jar of past picks, or a photo of the group with every book.</li>
 <li><strong>Welcome the unfinished.</strong> Put it in every invite: come even if you didn't finish. The person who shows up half-read this month is often the one with the most to say next month.</li>
 </ul>

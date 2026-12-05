@@ -20,8 +20,11 @@ test('release builds an accessible artwork showcase without prices or checkout',
   assert.match(document.querySelector('h1').textContent, /Lunair.*Midnight/s);
   assert.equal(document.querySelector('[data-checkout]'), null);
   assert.equal(document.querySelector('.price'), null);
-  assert.doesNotMatch(document.body.textContent.replace('Android is coming soon.', ''), /\$\d|payment|lifetime access|coming soon/i);
+  assert.doesNotMatch(document.body.textContent, /\$\d|payment|lifetime access|coming soon/i);
   assert.ok(document.querySelector('a[href$="/app/"]'));
+  const play = document.querySelector('[data-store-downloads] a[href*="play.google.com"]');
+  assert.equal(play?.href, 'https://play.google.com/store/apps/details?id=com.meetbookish.app');
+  assert.equal(play.querySelector('img')?.alt, 'Get it on Google Play');
   assert.equal(document.querySelectorAll('.posters img').length, 3, 'approved artwork remains');
   const base = new URL(document.querySelector('link[rel="canonical"]').href).pathname.replace(/\/lunair\/$/, '');
   for (const element of document.querySelectorAll('img[src],script[src],link[rel="stylesheet"]')) {
