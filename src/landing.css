@@ -184,4 +184,5 @@ main:focus{outline:none}
 .app-store-badge img{display:block;height:48px;width:auto;max-width:none}
 .app-store-badge:focus-visible{outline:2px solid var(--on);outline-offset:2px}
 
-.google-play-badge img{height:74px}
+/* Google's badge PNG carries 41 of 646 px clear space per side; trim it so the visible badge matches the App Store badge at 48 px. */
+.google-play-badge img{height:71.4px;margin:-11.7px}

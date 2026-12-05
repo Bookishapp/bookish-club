@@ -23,8 +23,8 @@ export const STORE_CSS = `
 .store-downloads__platforms{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 20px}
 .store-downloads .store-downloads__badge{display:inline-flex;flex:none;padding:12px;line-height:0;transform:none;background:none;border:0;box-shadow:none}
 .store-downloads .store-downloads__badge img{display:block;width:auto;height:48px;max-width:none;margin:0;border:0;border-radius:0;transform:none;filter:none;box-shadow:none}
-.store-downloads .store-downloads__play{padding:2px}
-.store-downloads .store-downloads__play img{height:74px}
+.store-downloads .store-downloads__play{padding:12px}
+.store-downloads .store-downloads__play img{height:71.4px;margin:-11.7px}
 .store-downloads__badge:focus-visible{outline:3px solid #651d32;outline-offset:2px}
 @media print{.store-downloads{display:none}}
 `;
