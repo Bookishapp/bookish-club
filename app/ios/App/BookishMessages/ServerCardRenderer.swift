@@ -1,16 +1,16 @@
 import UIKit
 import CoreText
 
-/// Approved 44, 41, and 42 compositions. Tea uses decorative bars, never blurred text.
+/// Shared letters draw only the public title and reading marker.
 enum ServerCardRenderer {
-    private static let cream = UIColor(red: 245/255, green: 234/255, blue: 216/255, alpha: 1)
-    private static let paper = UIColor(red: 1, green: 250/255, blue: 241/255, alpha: 1)
-    private static let ink = UIColor(red: 42/255, green: 15/255, blue: 21/255, alpha: 1)
-    private static let wine = UIColor(red: 122/255, green: 26/255, blue: 42/255, alpha: 1)
-    private static let muted = UIColor(red: 107/255, green: 76/255, blue: 70/255, alpha: 1)
-    private static let green = UIColor(red: 29/255, green: 90/255, blue: 70/255, alpha: 1)
-    private static let pink = UIColor(red: 244/255, green: 166/255, blue: 191/255, alpha: 1)
-    private static let butter = UIColor(red: 236/255, green: 183/255, blue: 78/255, alpha: 1)
+    private static let cream = UIColor(red: 255/255, green: 253/255, blue: 255/255, alpha: 1)
+    private static let paper = UIColor(red: 247/255, green: 244/255, blue: 247/255, alpha: 1)
+    private static let ink = UIColor(red: 53/255, green: 24/255, blue: 44/255, alpha: 1)
+    private static let wine = UIColor(red: 73/255, green: 13/255, blue: 43/255, alpha: 1)
+    private static let muted = UIColor(red: 104/255, green: 83/255, blue: 101/255, alpha: 1)
+    private static let green = UIColor(red: 16/255, green: 73/255, blue: 63/255, alpha: 1)
+    private static let pink = UIColor(red: 255/255, green: 171/255, blue: 201/255, alpha: 1)
+    private static let butter = UIColor(red: 255/255, green: 196/255, blue: 218/255, alpha: 1)
 
     private static let registeredFonts: Void = {
         for name in ["YoungSerif-Regular", "Manrope-SemiBold", "Manrope-ExtraBold"] {
@@ -22,19 +22,20 @@ enum ServerCardRenderer {
     static func image(for card: ServerMessageCard) -> UIImage {
         _ = registeredFonts
         if card.kind != .take { return v3Image(card) }
-        let height: CGFloat = card.kind == .take ? 410 : card.kind == .vote ? 600 : 480
-        let format = UIGraphicsImageRendererFormat(); format.scale = 1; format.opaque = true
-        return UIGraphicsImageRenderer(size: CGSize(width: 600, height: height), format: format).image { _ in
-            paper.setFill(); UIBezierPath(rect: CGRect(x: 0, y: 0, width: 600, height: height)).fill()
-            switch card.kind {
-            case .take: tea(card)
-            case .vote: vote(card)
-            case .meeting: meeting(card)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = false
+        return UIGraphicsImageRenderer(size: CGSize(width: 600, height: 400), format: format).image { _ in
+            if let envelope = UIImage(named: "RoseLetter") {
+                envelope.draw(in: CGRect(x: 0, y: 0, width: 600, height: 400))
+            } else {
+                pink.setFill()
+                UIBezierPath(roundedRect: CGRect(x: 0, y: 0, width: 600, height: 400), cornerRadius: 24).fill()
+                text("Sealed in Bookish", x: 70, y: 245, width: 460, height: 48, size: 32, bold: true, center: true)
             }
-            cream.setFill(); UIBezierPath(rect: CGRect(x: 0, y: height - 102, width: 600, height: 102)).fill()
-            text(card.kind == .take ? "New take on \(card.title)" : card.kind == .vote ? "Open Bookish to vote" : "Are you coming?", x: 28, y: height - 88, width: 544, height: 38, size: 25, bold: true)
-            let detail = card.kind == .take ? (card.didNotFinish == true ? "Sealed until you finish the book" : "Sealed until you reach \(card.pageMarker)") : card.kind == .vote ? "A shared snapshot. Everyone gets a say." : "Address for members only"
-            text(detail, x: 28, y: height - 45, width: 544, height: 30, size: 21, color: muted)
+            let marker = card.didNotFinish == true ? "Open when you finish" : "Open on page \(card.page ?? 0)"
+            text(card.title, x: 126, y: 51, width: 348, height: 39, size: 23, color: wine, bold: true, center: true)
+            text(marker, x: 139, y: 92, width: 322, height: 56, size: 32, color: ink, serif: true, center: true)
         }
     }
     private static func v3Image(_ card: ServerMessageCard) -> UIImage {
@@ -66,30 +67,6 @@ enum ServerCardRenderer {
                 CardRenderer.text("Open Bookish to vote", CGRect(x: 28, y: 419, width: 544, height: 28), size: 21, bold: true, color: green, center: true)
             }
         }
-    }
-    private static func tea(_ card: ServerMessageCard) {
-        // Hand-drawn mask mark follows approved 44, with no identity-bearing avatar.
-        ink.setFill(); UIBezierPath(ovalIn: CGRect(x: 28, y: 27, width: 46, height: 46)).fill()
-        let mask = UIBezierPath(); mask.move(to: CGPoint(x: 36, y: 44))
-        mask.addQuadCurve(to: CGPoint(x: 66, y: 44), controlPoint: CGPoint(x: 51, y: 50))
-        mask.addCurve(to: CGPoint(x: 51, y: 59), controlPoint1: CGPoint(x: 65, y: 64), controlPoint2: CGPoint(x: 57, y: 57))
-        mask.addCurve(to: CGPoint(x: 36, y: 44), controlPoint1: CGPoint(x: 43, y: 63), controlPoint2: CGPoint(x: 37, y: 59))
-        paper.setFill(); mask.fill()
-        ink.setFill()
-        UIBezierPath(ovalIn: CGRect(x: 41, y: 49, width: 6, height: 3)).fill()
-        UIBezierPath(ovalIn: CGRect(x: 55, y: 49, width: 6, height: 3)).fill()
-        text("Anonymous", x: 88, y: 34, width: 175, height: 35, size: 25, bold: true)
-        pill(CGRect(x: 273, y: 32, width: 140, height: 36), color: ink.withAlphaComponent(0.07))
-        text(card.pageMarker, x: 280, y: 39, width: 126, height: 28, size: 19, color: muted, center: true)
-        text("THE TEA", x: 438, y: 41, width: 140, height: 26, size: 17, color: wine, bold: true)
-        // These lines contain no text or reconstructable body pixels.
-        for (index, width) in [520, 474, 500, 365].enumerated() {
-            pill(CGRect(x: 28, y: 110 + index * 34, width: width, height: 15), color: ink.withAlphaComponent(0.065))
-        }
-        pill(CGRect(x: 95, y: 151, width: 410, height: 64), color: ink)
-        lock(in: CGRect(x: 120, y: 171, width: 22, height: 25))
-        text("Sealed for every reader", x: 154, y: 170, width: 328, height: 35, size: 23, color: paper, bold: true)
-        text("Open Bookish to check your page", x: 28, y: 264, width: 544, height: 32, size: 22, color: muted)
     }
     private static let catalog: [String: String] = {
         guard let url = Bundle.main.url(forResource: "books", withExtension: "json", subdirectory: "public/data"),
@@ -147,12 +124,6 @@ enum ServerCardRenderer {
         guard let raw = raw, let date = ServerMessageCard.date(raw) else { return "" }
         let formatter = DateFormatter(); formatter.dateStyle = .medium; formatter.timeStyle = .short
         return formatter.string(from: date)
-    }
-    private static func lock(in rect: CGRect) {
-        let path = UIBezierPath(roundedRect: CGRect(x: rect.minX, y: rect.minY + 10, width: rect.width, height: 15), cornerRadius: 3)
-        paper.setFill(); path.fill()
-        let shackle = UIBezierPath(roundedRect: CGRect(x: rect.minX + 5, y: rect.minY, width: 12, height: 18), cornerRadius: 6)
-        shackle.lineWidth = 3; paper.setStroke(); shackle.stroke()
     }
     private static func pill(_ rect: CGRect, color: UIColor) {
         color.setFill(); UIBezierPath(roundedRect: rect, cornerRadius: min(16, rect.height / 2)).fill()

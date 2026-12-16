@@ -1,6 +1,6 @@
 @font-face{font-family:"Young Serif";src:url("__BASE__/fonts/youngserif-400.woff2") format("woff2");font-weight:400;font-display:swap}
 @font-face{font-family:Manrope;src:url("__BASE__/fonts/manrope-400_800.woff2") format("woff2");font-weight:400 800;font-display:swap}
-:root{color-scheme:light;--ink:#1e1428;--plum:#4b3866;--wine:#6e2335;--butter:#f6d27a;--cream:#faf3e8}
+:root{color-scheme:light;--ink:#1e1428;--plum:#4b3866;--wine:#6e2335;--butter:#ffc4da;--cream:#f7f4f7}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;scroll-padding-top:20px}
 body{margin:0;background:var(--plum);color:var(--cream);font-family:Manrope,sans-serif;font-size:15px;line-height:1.65}
@@ -34,10 +34,10 @@ figcaption{font-size:12px;margin-top:17px}
 .product>p:not(.volume){margin:0 0 14px}
 .product .detail{font-size:12px}
 .buy{display:block;width:100%;min-height:48px;margin-top:auto;padding:12px 14px;background:var(--wine);color:var(--cream);border:2px solid var(--wine);border-radius:9px;text-align:center;text-decoration:none;font:700 14px/1.5 Manrope,sans-serif}
-.buy:disabled{background:#e2d7c9;color:#5e4b60;border-color:#c7b8be;cursor:default}
+.buy:disabled{background:#d2c0cd;color:#5e4b60;border-color:#c7b8be;cursor:default}
 .product a:focus-visible{outline-color:var(--wine)}
 .vault{background:var(--butter)}
-.vault .buy:disabled{background:#e4be68;color:#4f3b4c;border-color:#b18a47}
+.vault .buy:disabled{background:#ffc4da;color:#4f3b4c;border-color:#99768e}
 .merch{display:flex;flex-direction:column;align-items:flex-start;gap:14px;margin-top:23px;padding:23px;background:var(--wine);border:1px solid #bb8190;border-radius:18px}
 .merch h3{font-size:26px;margin:0 0 10px}
 .merch p{font-size:13px;margin:0}

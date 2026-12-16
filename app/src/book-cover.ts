@@ -3,7 +3,7 @@ import { esc, googleBookCover } from './domain.ts';
 import type { Book } from './domain.ts';
 import { appAsset } from './paths.ts';
 
-// Identification thumbnails from the approved art and the existing Open Library
+// Identification thumbnails from the existing Open Library
 // catalog. Newly added catalog books can still load their Open Library cover.
 const bundled:Record<string,string> = {
   "fourth-wing": "Fourth Wing",
@@ -83,14 +83,44 @@ export const classicBooks:Record<string,{title:string;author:string;color:string
  'little-women':{title:'Little Women',author:'Louisa May Alcott',color:'yellow'},
  'sense-and-sensibility':{title:'Sense and Sensibility',author:'Jane Austen',color:'lilac'}
 };
-export function bookCover(id?:string,title='',className='',metadata?:{cover_url?:string|null;cover_style?:string},result?:Book):string {
-  const book=result||(id?findBook(id):undefined)||data.books.find(b=>b.id===id||!id&&!!title&&b.t.toLowerCase()===title.toLowerCase());
-  const color=book?.style?.cb&&/^#[0-9a-f]{6}$/i.test(book.style.cb)?book.style.cb:'#e8e4db';
-  const classic=classicBooks[id||'']||(!id?Object.values(classicBooks).find(b=>b.title.toLowerCase()===title.toLowerCase()):undefined);
-  if(classic){const key=Object.keys(classicBooks).find(k=>classicBooks[k]===classic)!;return `<span style="--book-color:${color}" role="img" aria-label="Cover of ${esc(classic.title)}" class="community-book-cover v3-approved-cover ${esc(className)}"><img src="${appAsset('v3/cover-'+key+'.png')}" alt="" loading="lazy"></span>`;}
-  const key=book?.id||(id&&bundled[id]?id:!id?Object.keys(bundled).find(k=>bundled[k].toLowerCase()===title.toLowerCase()):undefined);
-  const name=book?.t||title||(key?bundled[key]:'Book cover unavailable');
+// Open Library work and cover IDs matched by title and author. Use direct
+// thumbnail URLs for titles outside the offline bundle, never artwork by genre.
+const editions:Record<string,[string,number,string]>={
+ 'pride-and-prejudice':['OL66554W',12645114,'Pride and Prejudice'],
+ 'jane-eyre':['OL1095427W',109090,'Jane Eyre'],
+ 'emma':['OL66513W',15265916,'Emma'],
+ 'anne-of-green-gables':['OL77746W',6460024,'Anne of Green Gables'],
+ 'wuthering-heights':['OL21177W',109038,'Wuthering Heights'],
+ 'north-and-south':['OL1103203W',8242253,'North and South'],
+ 'persuasion':['OL66544W',9279141,'Persuasion'],
+ 'the-secret-garden':['OL69612W',2324918,'The Secret Garden'],
+ 'little-women':['OL29983W',8775559,'Little Women'],
+ 'sense-and-sensibility':['OL66562W',12640000,'Sense and Sensibility'],
+ 'mistborn-the-final-empire':['OL5738148W',15164217,'Mistborn: The Final Empire'],
+ 'the-guest-list':['OL20742637W',10121450,'The Guest List'],
+ 'the-vegetarian':['OL17334243W',10226571,'The Vegetarian']
+};
+const byTitle=new Map([
+ ...Object.entries(bundled).map(([id,title])=>[title.toLowerCase(),id] as const),
+ ...Object.entries(editions).map(([id,[,,title]])=>[title.toLowerCase(),id] as const)
+]);
+const workCovers=new Map(Object.values(editions).map(([work,cover])=>[work,cover]));
+type CoverInfo={cover_url?:string|null;cover_style?:string;cover_id?:number|null};
+function libraryCover(id?:number|null){
+ return id && Number.isSafeInteger(id) && id>0 ? `https://covers.openlibrary.org/b/id/${id}-M.jpg?default=false` : null;
+}
+export function bookCover(id?:string,title='',className='',metadata?:CoverInfo,result?:Book):string {
+ const book=result||(id?findBook(id):undefined)||data.books.find(b=>!id&&!!title&&b.t.toLowerCase()===title.toLowerCase());
+ const color=book?.style?.cb&&/^#[0-9a-f]{6}$/i.test(book.style.cb)?book.style.cb:'#f7f4f7';
+ const key=book?.id||id||byTitle.get(title.trim().toLowerCase())||'';
+ const offline=Object.hasOwn(bundled,key);
+ const entry=Object.hasOwn(editions,key)?editions[key]:undefined;
+ const name=book?.t||title||(offline?bundled[key]:entry?.[2])||'Book cover unavailable';
   const remote=metadata?.cover_url&&/^https:\/\/covers\.openlibrary\.org\/b\/id\/[0-9]+-[SML]\.(?:jpg|webp)(?:\?default=false)?$/.test(metadata.cover_url)?metadata.cover_url:null;
-  const source=key&&bundled[key]?appAsset(`covers/${key}.jpg`):remote||googleBookCover(book?.cover)||(book?.c?`https://covers.openlibrary.org/b/id/${book.c}-M.jpg?default=false`:null);
-  return `<span style="--book-color:${color}" class="community-book-cover ${esc(className)} cover-style-${esc(['green','wine','pink','yellow'].includes(metadata?.cover_style||'')?metadata!.cover_style!:'neutral')}"><span class="cover-fallback">${esc(name)}</span>${source?`<img src="${esc(source)}" alt="Cover of ${esc(name)}" loading="lazy">`:''}</span>`;
+  const local=offline?appAsset(`covers/${key}.jpg`):null;
+  const source=remote||libraryCover(entry?.[1])||local||libraryCover(metadata?.cover_id)
+    ||googleBookCover(book?.cover)||libraryCover(book?.c)||libraryCover(workCovers.get(key));
+  const fallback=local&&source!==local?` data-offline-cover="${esc(local)}"`:'';
+
+  return `<span style="--book-color:${color}" class="community-book-cover ${esc(className)} cover-style-${esc(['green','wine','pink','yellow'].includes(metadata?.cover_style||'')?metadata!.cover_style!:'neutral')}"><span class="cover-fallback">${esc(name)}</span>${source?`<img src="${esc(source)}" referrerpolicy="no-referrer"${fallback} alt="Cover of ${esc(name)}" loading="lazy">`:''}</span>`;
 }

@@ -20,16 +20,16 @@ enum BookishWidgetStyle: String { case reading, meeting, tea }
 struct BookishWidgetView: View {
     let snapshot: WidgetSnapshot?
     let style: BookishWidgetStyle
-    private let green = Color(red: 0.114, green: 0.353, blue: 0.275)
-    private let paper = Color(red: 0.98, green: 0.92, blue: 0.78)
-    private let wine = Color(red: 0.478, green: 0.102, blue: 0.165)
-    private let yellow = Color(red: 0.98, green: 0.85, blue: 0.40)
+    private let green = Color(red: 16/255, green: 73/255, blue: 63/255)
+    private let paper = Color(red: 255/255, green: 253/255, blue: 255/255)
+    private let wine = Color(red: 73/255, green: 13/255, blue: 43/255)
+    private let accentPink = Color(red: 255/255, green: 171/255, blue: 201/255)
     private func serif(_ size: CGFloat) -> Font { _ = BookishTheme.font(.title, scalable: false); return .custom("YoungSerif-Regular", size: size) }
     private func sans(_ size: CGFloat) -> Font { _ = BookishTheme.font(.body, scalable: false); return .custom("Manrope-SemiBold", size: size) }
     var body: some View {
         GeometryReader { geometry in
         ZStack(alignment: .topLeading) {
-            if style == .reading { green } else { paper.overlay(Image("BookishPaper").resizable().opacity(0.20)) }
+            if style == .reading { green } else { paper.overlay(Image("BookishPaper").resizable().opacity(0.04)) }
             if let snapshot = snapshot {
                 switch style {
                 case .reading: reading(snapshot)
@@ -66,12 +66,12 @@ struct BookishWidgetView: View {
                 Spacer(minLength: 0)
             }
             .overlay(alignment: .trailing) {
-                Link(destination: URL(string: "bookish://widget/log")!) { Text("+ Log").font(sans(11)).foregroundStyle(.black).padding(.horizontal, 10).padding(.vertical, 5).background(yellow, in: Capsule()) }
+                Link(destination: URL(string: "bookish://widget/log")!) { Text("+ Log").font(sans(11)).foregroundStyle(.black).padding(.horizontal, 10).padding(.vertical, 5).background(accentPink, in: Capsule()) }
             }
             GeometryReader { geometry in
                 ZStack(alignment: .leading) {
                     Capsule().fill(.white.opacity(0.22))
-                    Capsule().fill(yellow).frame(width: geometry.size.width * CGFloat(s.page) / CGFloat(max(1,s.totalPages)))
+                    Capsule().fill(accentPink).frame(width: geometry.size.width * CGFloat(s.page) / CGFloat(max(1,s.totalPages)))
                     if let stop = s.stopPage {
                         Rectangle().fill(paper).frame(width: 2, height: 19).offset(x: geometry.size.width * CGFloat(stop) / CGFloat(max(1,s.totalPages)))
                     }

@@ -20,20 +20,20 @@ enum BookishTheme {
         ("lunair-sticker-13-on-my-way", "On my way"),
         ("lunair-sticker-14-no-peeking", "No peeking")
     ]
-    // Approved Oxblood Reading Room tokens from full-app-1016/src/base.py.
-    static var cream: UIColor { color("Paper", 0xF5EAD8) }
-    static var ink: UIColor { color("Ink", 0x2A0F15) }
-    static var wine: UIColor { hex(0x7A1A2A) }
-    static var muted: UIColor { hex(0x6B4C46) }
-    static var card: UIColor { hex(0xFFFAF1) }
-    static var green: UIColor { hex(0x1D5A46) }
-    static var deepGreen: UIColor { hex(0x133B31) }
-    static var pink: UIColor { color("Pink", 0xF4A6BF) }
-    static var butter: UIColor { hex(0xF9D865) }
+    // Keep these colors aligned with the app and the Messages asset catalog.
+    static var cream: UIColor { color("Paper", 0xfffdff) }
+    static var ink: UIColor { color("Ink", 0x35182c) }
+    static var wine: UIColor { hex(0x490d2b) }
+    static var muted: UIColor { hex(0x685365) }
+    static var card: UIColor { hex(0xfffdff) }
+    static var green: UIColor { hex(0x10493f) }
+    static var deepGreen: UIColor { hex(0x0d372f) }
+    static var pink: UIColor { color("Pink", 0xffabc9) }
+    static var butter: UIColor { hex(0xffc4da) }
     static var mint: UIColor { color("Mint", 0xDCEBE1) }
-    static var sky: UIColor { color("Sky", 0xF3D9D9) }
-    static var lilac: UIColor { color("Lilac", 0xFBE1E8) }
-    static var line: UIColor { hex(0x4A1420).withAlphaComponent(0.14) }
+    static var sky: UIColor { color("Sky", 0xfce4ef) }
+    static var lilac: UIColor { color("Lilac", 0xe9dff5) }
+    static var line: UIColor { hex(0x490d2b).withAlphaComponent(0.14) }
     static func hex(_ value: UInt32) -> UIColor {
         UIColor(red: CGFloat((value >> 16) & 255) / 255,
                 green: CGFloat((value >> 8) & 255) / 255,
@@ -79,7 +79,8 @@ enum BookishTheme {
     static func paperBackground(in view: UIView, oxblood: Bool = false) {
         let paper = UIImageView(image: UIImage(named: oxblood ? "BookishOxblood" : "BookishPaper"))
         paper.contentMode = .scaleAspectFill
-        paper.alpha = oxblood ? 1 : 0.45
+        view.backgroundColor = oxblood ? wine : cream
+        paper.alpha = oxblood ? 0.36 : 0.04
         paper.clipsToBounds = true
         paper.isUserInteractionEnabled = false
         paper.isAccessibilityElement = false

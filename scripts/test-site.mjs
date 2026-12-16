@@ -33,7 +33,10 @@ test('landing links, fragments, and artwork resolve without placeholder actions'
     assert.ok(fs.existsSync(file), href);
     if (fragment) {
       const target = new JSDOM(fs.readFileSync(file, 'utf8')).window.document;
-      assert.ok(target.getElementById(fragment), href);
+      if (pathname === base + '/app/' && ['welcome', 'find'].includes(fragment)) {
+        const bundle = target.querySelector('script[type="module"]').getAttribute('src');
+        assert.ok(fs.readFileSync(new URL(bundle.slice(base.length + 1), root), 'utf8').includes('#' + fragment), href);
+      } else assert.ok(target.getElementById(fragment), href);
     }
   }
   for (const [, asset] of html.matchAll(/url\(([^)]+)\)/g)) {
@@ -142,4 +145,29 @@ test('Android app links: the site vouches for the Play-signed Bookish app', () =
   assert.ok(action, 'deploy uses upload-pages-artifact');
   const major = Number(action[1]);
   assert.ok(major <= 3 || (major >= 5 && /include-hidden-files:\s*true/.test(deploy)), 'deploy must keep .well-known in the Pages artifact');
+});
+
+test('host guide and homepage share the invitation, navigation, and ticket', () => {
+  const guide = new JSDOM(fs.readFileSync(new URL('hosts/index.html', root), 'utf8')).window.document;
+  assert.ok(document.querySelector('.plan a[href="' + base + '/hosts/"]'));
+  assert.ok(guide.querySelector('.host-intro'));
+  for (const page of [guide, document]) {
+    assert.equal(page.querySelectorAll('.ticket input[type="checkbox"]').length, 1);
+    assert.equal(page.querySelectorAll('h1').length, 1);
+    assert.ok(page.querySelector('nav .brand'));
+    assert.ok(!page.body.innerHTML.includes('__TICKET__'));
+  }
+  assert.match(document.querySelector('.chat').textContent, /iMessage/);
+  assert.match(document.querySelector('.chat').textContent, /Android/);
+});
+
+test('both club guides offer five stars and disclose the sample rating', () => {
+  const host = new JSDOM(fs.readFileSync(new URL('hosts/index.html', root), 'utf8')).window.document;
+  for (const page of [document, host]) {
+    assert.deepEqual([...page.querySelectorAll('.score-stars input[type=radio]')].map(x => x.value), ['1','2','3','4','5']);
+    assert.match(page.querySelector('.taste-copy').textContent, /taste profile/);
+    assert.match(page.querySelector('.sample-label').textContent, /won’t be saved/);
+    assert.ok(page.querySelector('.match').hidden);
+    assert.ok(page.querySelector('script[src$="/js/club-stars.js"]'));
+  }
 });

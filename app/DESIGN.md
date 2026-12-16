@@ -2,11 +2,11 @@
 
 The app follows the approved October 21 batch, Bookish final: full app v3. The 24 screen references and design notes live in `.cache/approved-art/approved-v3-1021/`. The October 16 and October 19 compositions are superseded.
 
-Working behavior and CANON.md govern fields, legal acceptance, access, privacy, and supported operations. The approved images govern composition, color, typography, artwork, and voice. The landing and the separate tagline sweep are outside this branch.
+Working behavior and CANON.md govern fields, legal acceptance, access, privacy, and supported operations. The approved images govern composition, typography, artwork, and voice. The landing and the separate tagline sweep are outside this branch.
 
 ## Presentation
 
-The canvas is painted oxblood paper. Cream paper cards carry dark text, green buttons carry primary actions, and white pills carry secondary actions. Never add a gradient. The palette is oxblood #571c2b, cream #f3dfab, ink #2d231b, green #1d5a46, pink #f4a6bf, and mustard #ecb74e.
+Use black cherry #490d2b for the canvas, cool paper #fffdff for cards, plum ink #35182c for text, pine #10493f for actions, and rose #ffabc9 for accents. Keep book covers, character art, and the different ribbon identities intact. Write a thought with a page number. Never require a passage.
 
 Georgia supplies the bold serif headings and editorial text visible in v3. Manrope supplies controls and supporting text. The app keeps its self-hosted fonts for native compatibility and existing secondary surfaces. Compact room navigation has four sections: The Tea, Book, Meet, and Vote. Secondary tools belong in the menu.
 

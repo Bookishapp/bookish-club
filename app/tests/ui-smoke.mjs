@@ -1,5 +1,6 @@
 // Exercises the shipped bundle without a server or external writes. Native calls
 // require the separate iPhone checklist in docs/backend-reference.md.
+import { validateFeed } from '../src/domain.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
@@ -387,3 +388,26 @@ const googleSaved=JSON.parse(nativeStore.get('bookish.selectedBooks'));assert.eq
 searchRequests.find(r=>r.url.includes('openlibrary')).resolve({ok:true,json:async()=>({docs:[]})});
 googleNative.window.close();
 console.log('Native search smoke passed: single-keystroke curated rows, Google-first metadata, lazy covers, cancellation, and saved selection.');
+
+const directDiscovery = await launch(true,false,false,null,'#find','ios',false);
+const browserReader = directDiscovery.window;
+assert.ok(browserReader.document.querySelector('#city'));
+assert.ok(!browserReader.document.querySelector('#welcome-find'));
+input(browserReader,'#club-search','zzzzzzzzzz');
+assert.ok(browserReader.document.querySelector('.no-readers'));
+assert.ok(browserReader.document.querySelector('#city'));
+click(browserReader,'#clear-city');
+await until(()=>browserReader.document.querySelector('.club-open'));
+click(browserReader,'[data-view=map]');
+const pins=[...browserReader.document.querySelectorAll('.atlas-dot')];
+assert.ok(pins.length>0);
+assert.equal(pins.reduce((total,pin)=>total+Number(pin.textContent),0),validateFeed('clubs',feeds.clubs).filter(c=>c.lat!=null&&c.lng!=null).length);
+directDiscovery.window.close();
+const directWelcome=await launch(true,false,false,null,'#welcome','ios',false);
+const guestWelcome=directWelcome.window;
+const findButton=guestWelcome.document.querySelector('#welcome-find');
+guestWelcome.dispatchEvent(new guestWelcome.Event('focus'));
+assert.ok(findButton.isConnected);
+findButton.click();
+await until(()=>guestWelcome.document.querySelector('.club-open'));
+directWelcome.window.close();

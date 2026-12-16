@@ -6,6 +6,8 @@ import { appLink } from './app-links.ts';
 import { community } from './community.ts';
 import './compositions.css';
 import './v3.css';
+import './finder.css';
+import { drawAtlas, resetAtlas } from './atlas.ts';
 import { appAsset } from './paths.ts';
 import { calendarEvent } from './calendar.ts';
 import { data, loadData, refreshData, clearDiscovery, findBook } from './data.ts';
@@ -33,43 +35,61 @@ const message = (s:string) => { const t=document.querySelector('#toast')!; t.tex
 const persist = async () => { await writeStore('saved',Object.keys(saved)); await writeStore('bookSaved',bookSaved); await writeStore('reminders',reminders); };
 const mapName=isAndroid?'Google Maps':'Apple Maps';
 const mapURL=(c:Pick<Club,'city'|'state'|'lat'|'lng'>)=>isAndroid?`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.lat!=null&&c.lng!=null?`${c.lat},${c.lng}`:cityKey(c))}`:appleMapsURL(c);
-const cityGroups = () => {
+const cityGroups = (source:Club[]=data.clubs) => {
   const groups=new Map<string,{key:string;name:string;count:number;lat:number;lng:number}>();
-  for(const c of data.clubs.filter(c=>community.visible(c.club_id||c.id))) { if(c.lat==null||c.lng==null) continue; const key=cityKey(c), prior=groups.get(key); if(prior) prior.count++; else groups.set(key,{key,name:key,count:1,lat:c.lat,lng:c.lng}); }
+  for(const c of source.filter(c=>community.visible(c.club_id||c.id))) { if(c.lat==null||c.lng==null) continue; const key=cityKey(c), prior=groups.get(key); if(prior) prior.count++; else groups.set(key,{key,name:key,count:1,lat:c.lat,lng:c.lng}); }
   return [...groups.values()].sort((a,b)=>position?miles(position.lat,position.lng,a.lat,a.lng)-miles(position.lat,position.lng,b.lat,b.lng):a.key.localeCompare(b.key));
 };
 function clubCard(c:Club) {
  const distance=position&&c.lat!=null&&c.lng!=null?Math.round(miles(position.lat,position.lng,c.lat,c.lng)):null;
- return `<li class="club-card ${c.verified?'verified':'public-calendar-card'}"><button class="club-open" data-club="${esc(c.id)}">${c.verified&&c.current_book?bookCover(undefined,c.current_book.title,'club-cover'):`<span class="club-cover" aria-hidden="true">${spot('calendar',25)}</span>`}<span class="club-copy"><h3>${esc(c.name)}</h3><p><b class="club-visibility">${c.verified?(c.visibility==='open'?'Open':'Private'):'Public calendar'}</b> ${esc(c.cadence||'Listed from a public calendar')}</p><p class="club-city">${esc(cityKey(c))}${distance===null?'':distance===0?' · In '+esc(c.city):' · '+distance+' mi to city center'}</p>${c.verified?'':'<p>Not on Bookish yet, so no join requests.</p>'}</span></button><button class="finder-club-action ${c.verified&&c.visibility==='open'?'primary':'secondary'}" data-club="${esc(c.id)}">${c.verified?(c.visibility==='open'?'Join':'Ask to join'):'View'}</button><button class="save" data-save="${esc(c.id)}" aria-pressed="${!!saved[c.id]}" aria-label="${saved[c.id]?'Unsave':'Save'} ${esc(c.name)}">${icon('heart')}</button></li>`;
+ return `<li class="club-card ${c.verified?'verified':'public-calendar-card'}"><button class="club-open" data-club="${esc(c.id)}">${c.verified&&c.current_book?bookCover(undefined,c.current_book.title,'club-cover'):`<span class="club-cover" aria-hidden="true">${spot('calendar',25)}</span>`}<span class="club-copy"><h3>${esc(c.name)}</h3><p><b class="club-visibility">${c.verified?(c.visibility==='open'?'Open':'Private'):'Public calendar'}</b> ${esc(c.cadence||'Listed from a public calendar')}</p><p class="club-city">${esc(cityKey(c))}${distance===null?'':distance===0?' · In '+esc(c.city):' · '+distance+' mi to city center'}</p>${c.verified?'':'<p>Check the calendar for details.</p>'}</span></button><button class="finder-club-action ${c.verified&&c.visibility==='open'?'primary':'secondary'}" data-club="${esc(c.id)}">${c.verified?(c.visibility==='open'?'Join':'Ask to join'):'View'}</button><button class="save" data-save="${esc(c.id)}" aria-pressed="${!!saved[c.id]}" aria-label="${saved[c.id]?'Unsave':'Save'} ${esc(c.name)}">${icon('heart')}</button></li>`;
 }
 
 function cityPicker() {
   const options=[...new Set(data.clubs.map(cityKey))].sort();
   if(selectedCity&&!options.includes(selectedCity))options.push(selectedCity);
-  return `<label class="sr-only" for="city">Your city</label><select id="city"><option value="">${position?'Closest cities':'All cities'}</option>${options.map(key=>`<option ${selectedCity===key?'selected':''} value="${esc(key)}">${esc(key.split(',')[0])}</option>`).join('')}</select>`;
+  return `<label class="sr-only" for="city">Your city</label><select id="city"><option value="">${position?'Closest cities':'All cities'}</option>${options.map(key=>`<option ${selectedCity===key?'selected':''} value="${esc(key)}">${esc(key)}</option>`).join('')}</select>`;
 }
-function viewSwitch(){return `<div class="switch view-switch" aria-label="Discovery view"><button data-view="list" aria-label="List" aria-pressed="${view==='list'}">${icon('list')}</button><button data-view="map" aria-label="Map" aria-pressed="${view==='map'}">${icon('map')}</button></div>`;}
-function welcome(){return `<section class="welcome-screen"><header class="welcome-top"><img class="welcome-wordmark" src="${appAsset('img/wordmark-320.webp')}" alt="Bookish"><button id="sign-in" class="primary">Sign in</button></header><div class="welcome-note"><h1>Your book club,<br>just more <span>fun.</span></h1><p>RSVPs, book hot takes, votes, and more, right in the group chat you already use.</p><img class="welcome-sun" src="${appAsset('v3/welcome-sun.png')}" alt=""></div><div class="welcome-character">${art('laugh','welcome-art')}<p>Less herding the<br>group chat. <strong>More<br>talking about the<br>book.</strong></p><img class="welcome-flower" src="${appAsset('v3/welcome-flower.png')}" alt=""><img class="welcome-heart" src="${appAsset('v3/welcome-heart.png')}" alt=""></div><div class="welcome-actions"><button id="create-club" class="primary">Add Bookish to your club</button><button id="welcome-find" class="secondary">Find a book club near you</button><p>Have an invite? <button id="redeem-invite" class="text-button">Enter your code</button></p></div></section>`;}
-
-function near() {
-  const groups=cityGroups();
-  let clubs=data.clubs.filter(c=>community.visible(c.club_id||c.id)&&(!selectedCity||cityKey(c)===selectedCity)&&(listing==='all'||(listing==='on'?c.verified:!c.verified))&&(!clubQuery||`${c.name} ${c.city} ${c.state} ${c.genres.join(' ')}`.toLowerCase().includes(clubQuery.toLowerCase())));
-  if(position&&!selectedCity)clubs=clubs.sort((a,b)=>miles(position!.lat,position!.lng,a.lat??90,a.lng??0)-miles(position!.lat,position!.lng,b.lat??90,b.lng??0));
-  if(data.discovery!=='ready')return `<section class="full-empty network-state" role="status">${art(data.discovery==='loading'?'peek':'map','full-empty-art')}<p class="eyebrow">Near me</p><h1>${data.discovery==='loading'?'Opening the directory…':'The directory needs a connection.'}</h1><p>${data.discovery==='loading'?'Finding the latest clubs and their city centers.':'Your saved books are still here. Reconnect, and give the directory another try.'}</p>${data.discovery==='unavailable'?'<button id="refresh" class="primary">Try the directory again</button>':''}</section>`;
-  const matching=data.clubs.filter(c=>community.visible(c.club_id||c.id)&&(!selectedCity||cityKey(c)===selectedCity)&&(!clubQuery||`${c.name} ${c.city} ${c.state} ${c.genres.join(' ')}`.toLowerCase().includes(clubQuery.toLowerCase())));
-  const on=matching.filter(c=>c.verified).length,calendar=matching.length-on;
-  const header=`<header class="finder-top"><button id="finder-back" class="community-back" aria-label="Back">${icon('back')}</button><h1>${selectedCity?'Clubs in '+esc(selectedCity.split(',')[0]):'Find a club'}</h1><button id="finder-filters" class="community-back" aria-label="Search and city filters">${icon('search')}</button></header><div class="finder-city-map"><svg viewBox="0 0 358 170" preserveAspectRatio="none" aria-hidden="true"><rect width="358" height="170" fill="#cfd6a9"/><path d="M-10 65C74 20 122 102 210 65S305 20 370 58M120-10C94 54 148 90 146 180M270-10C245 65 302 87 310 180" fill="none" stroke="#fffbe7" stroke-width="8"/><path d="M-20 132C86 104 197 151 375 108" fill="none" stroke="#abcfd5" stroke-width="14"/></svg><span>${esc(selectedCity.split(',')[0]||'Bookish cities')}, ${clubs.length} clubs</span><small>Clubs show by city only, never an address.</small><button data-view="map" aria-label="Explore city map"></button></div><div class="listing-chips"><button data-listing="all" aria-pressed="${listing==='all'}">All</button><button data-listing="on" aria-pressed="${listing==='on'}">On Bookish</button><button data-listing="calendar" aria-pressed="${listing==='calendar'}">Public calendars</button></div><details id="finder-options"><summary>Search and city filters</summary><div class="discovery-city">${cityPicker()}${viewSwitch()}</div><div class="search-field">${icon('search')}<label class="sr-only" for="club-search">Find a club or genre</label><input id="club-search" type="search" value="${esc(clubQuery)}" placeholder="Romance, mystery, a club name"></div><button class="secondary" id="locate">${icon('locate')} Near me</button><label for="listing">Show listings</label><select id="listing"><option value="all" ${listing==='all'?'selected':''}>All clubs</option><option value="on" ${listing==='on'?'selected':''}>On Bookish</option><option value="calendar" ${listing==='calendar'?'selected':''}>Public calendars</option></select><p class="small">Your location stays on this device. City centers only.</p></details>`;
-  if(view==='map')return `<section class="map-screen">${browserMap(groups)}<div class="map-toolbar">${cityPicker()}${viewSwitch()}</div><span class="chip map-privacy">City level only · never an address</span><button class="map-locate" id="locate" aria-label="Use my location">${icon('locate')}</button>${isIOS?'<button class="map-native secondary" id="native-map">Open city map</button>':''}<section class="map-bottom-sheet"><div class="sheet-handle"></div><h2>${esc(selectedCity||groups[0]?.name||'Bookish cities')} · ${clubs.length} clubs</h2><p>${on} on Bookish · ${calendar} listed from public calendars</p><ul class="map-club-carousel">${clubs.slice(0,8).map(c=>`<li><button data-club="${esc(c.id)}">${bookCover(undefined,c.current_book?.title||c.name)}<span><strong>${esc(c.name)}</strong><small>${esc(c.genres[0]||c.city)}</small></span></button></li>`).join('')}</ul><button data-view="list" class="primary">See all ${clubs.length}${selectedCity?` in ${esc(selectedCity.split(',')[0])}`:''}</button></section></section>`;
-  return (clubs.length?header+`<ul class="clubs discovery-list">${clubs.slice(0,pageSize).map(clubCard).join('')}</ul>${clubs.length>pageSize?'<button id="more" class="secondary">More clubs</button>':''}`:`<section class="full-empty near-empty">${art('map','full-empty-art')}<p class="eyebrow">Near me${selectedCity?' · '+esc(selectedCity):''}</p><h1>No clubs here yet.</h1><p>Which means the best one in town hasn’t started. It could be yours.</p><button id="create-club" class="primary">Start a club${selectedCity?' in '+esc(selectedCity.split(',')[0]):''}</button><button id="clear-city" class="text-button">Look in a bigger city nearby</button><button id="refresh" class="text-button">Refresh directory</button></section>`)+`<button id="create-club" class="finder-bring">${spot('house',27)}<span><strong>Already have a club?</strong> Bring it, and keep your group text.</span>${icon('chev')}</button><button id="redeem-invite" class="invite-entry">I have an invite code</button>`;
+function viewSwitch(){return `<div class="way" aria-label="Discovery view"><button data-view="list" aria-pressed="${view==='list'}">${icon('list')} List</button><button data-view="map" aria-pressed="${view==='map'}">${icon('map')} Map</button></div>`;}
+function welcome(){return `<section class="arrival">
+ <header><img src="${appAsset('img/wordmark-320.webp')}" alt="Bookish"><button id="sign-in">Sign in</button></header>
+ <div class="arrival-body">
+ <div class="arrival-copy"><h1>Pull up <br>a <em>chair.</em></h1><p>Bring your book club or find a new one. There’s room for another reader.</p></div>
+ <div class="arrival-art"><img class="sofa" alt="A cat curled up on the sofa beside a book and two teacups." src="${appAsset('img/club-evening.webp')}"><button type="button" id="arrival-invite" aria-label="Enter an invitation code" class="arrival-mail"><img alt="" src="${appAsset('img/rose-letter.webp')}"><span>You’re invited</span></button></div>
+ <div class="arrival-actions">
+ <button id="create-club">Start a club</button>
+ <button id="welcome-find">Find a club near me</button>
+ <p>Already invited? <button id="redeem-invite">Enter your code</button></p>
+ </div></div></section>`;}
+function matchingClubs(){
+ return data.clubs.filter(c=>community.visible(c.club_id||c.id)&&(!selectedCity||cityKey(c)===selectedCity)&&
+  (listing==='all'||(listing==='on'?c.verified:!c.verified))&&
+  (!clubQuery||[c.name,c.city,c.state,...c.genres,c.current_book?.title,c.source_name].join(' ').toLowerCase().includes(clubQuery.toLowerCase())));
 }
-function browserMap(groups:ReturnType<typeof cityGroups>){
-  const focus=groups.find(g=>g.key===selectedCity)||groups[0];
-  const shown=selectedCity&&focus?groups.filter(g=>miles(focus.lat,focus.lng,g.lat,g.lng)<100):groups;
-  const lats=shown.map(g=>g.lat),lngs=shown.map(g=>g.lng);
-  const minLat=Math.min(...lats),maxLat=Math.max(...lats),minLng=Math.min(...lngs),maxLng=Math.max(...lngs);
-  const x=(lng:number)=>maxLng===minLng?50:12+(lng-minLng)/(maxLng-minLng)*76;
-  const y=(lat:number)=>maxLat===minLat?44:20+(maxLat-lat)/(maxLat-minLat)*40;
-  return `<div class="city-map full-map"><svg viewBox="0 0 390 844" preserveAspectRatio="none" aria-hidden="true"><defs><pattern id="map-grid" width="26" height="26" patternUnits="userSpaceOnUse"><path d="M26 0H0V26" fill="none" stroke="#4a14200c"/></pattern></defs><rect width="390" height="844" fill="#efe3cf"/><rect width="390" height="844" fill="url(#map-grid)"/><path d="M-20 300C60 280 120 340 170 330S260 260 410 300" stroke="#a9cbc3" stroke-width="7" fill="none"/><path d="M230-10C220 200 250 380 215 560S190 760 205 860M-10 520C120 500 260 470 400 430" stroke="#e7c98a" stroke-width="4" fill="none"/><path d="M60-10C90 200 70 500 120 860M330 120C300 300 340 500 300 860" stroke="#eadac2" stroke-width="3" fill="none"/></svg><div class="map-pins" aria-label="Clubs grouped at city centers">${shown.slice(0,60).map(g=>`<button class="map-cluster ${focus===g?'selected':''}" data-map-city="${esc(g.key)}" style="left:${x(g.lng)}%;top:${y(g.lat)}%" aria-label="${esc(g.name)}, ${g.count} clubs"><strong>${g.count}</strong><span>${esc(g.name.split(',')[0])}</span></button>`).join('')}</div><span class="map-caption">Illustrated overview · City centers</span></div>`;
+function near(){
+ if(data.discovery!=='ready')return `<section class="index-wait"><h1>${data.discovery==='loading'?'Opening the directory…':'The directory needs a connection.'}</h1><p>Your saved books stay here.</p>${data.discovery==='unavailable'?'<button id="refresh">Try again</button>':''}<button id="finder-back">Back</button></section>`;
+ const clubs=matchingClubs();
+ if(position&&!selectedCity)clubs.sort((a,b)=>miles(position!.lat,position!.lng,a.lat??90,a.lng??0)-miles(position!.lat,position!.lng,b.lat??90,b.lng??0));
+ const total=clubs.length;
+ const count=total+' '+(total===1?'club':'clubs');
+ const active=!!(clubQuery||selectedCity||listing!=='all');
+ return `<section class="directory ${view==='map'?'exploring':''}">
+ <header><button id="finder-back" aria-label="Back">${icon('back')}</button><img alt="Bookish" src="${appAsset('img/wordmark-320.webp')}"><button id="create-club">Start a club</button></header>
+ <div class="directory-grid">
+ <div class="directory-intro">
+ <div class="shop"><h1>Find your<br><em>people.</em></h1></div>
+ <div class="dir-tools">
+ <div class="city-line">${cityPicker()}<button id="locate" aria-label="Use my location">${icon('locate')} Near me</button></div>
+ <label class="dir-query">${icon('search')}<input type="search" id="club-search" value="${esc(clubQuery)}" placeholder="Club, city, book, or genre" aria-label="Club, city, book, or genre"></label>
+ <div class="dir-types">${[['all','All'],['on','On Bookish'],['calendar','Public calendars']].map(([k,label])=>`<button data-listing="${k}" aria-pressed="${listing===k}">${label}</button>`).join('')}</div>
+ </div>
+ <div class="dir-results"><strong>${count}</strong>${active?'<button id="clear-city">Clear</button>':''}${viewSwitch()}</div>
+ ${view==='map'&&total?`<section class="atlas" aria-label="Explore clubs by city"><div id="atlas"></div>${isIOS&&cityGroups(clubs).length?'<button class="secondary" id="native-map">Open city map</button>':''}</section>`:''}
+ </div>
+ <div class="results-stack">
+ ${total?`<ul class="clubs discovery-list">${clubs.slice(0,pageSize).map(clubCard).join('')}</ul>${total>pageSize?'<button id="more" class="secondary">More clubs</button>':''}`:`<div class="no-readers"><h2>No matches yet.</h2><p>Try another city or genre, or start your own club.</p><button id="refresh">Refresh directory</button></div>`}
+ <button id="redeem-invite" class="invite-entry">I have an invite code</button>
+ </div></div></section>`;
 }
 function cover(b:Book) {return `<button class="cover" data-book-detail="${esc(b.id)}" aria-label="About ${esc(b.t)}">${bookCover(b.id,b.t)}</button>`;}
 function bookCard(b:Book,line='') {return `<li class="book-card">${cover(b)}<div><h3><button class="book-title-button" data-book-detail="${esc(b.id)}">${esc(b.t)}</button></h3><p>${esc(b.a)}${b.p?` · ${b.p} pages`:''}</p>${line?`<p class="why">${esc(line)}</p>`:''}<button class="text-button" data-book-save="${esc(b.id)}" aria-pressed="${bookSaved.includes(b.id)}">${icon('saved')} ${bookSaved.includes(b.id)?'Saved':'Save book'}</button></div></li>`;}
@@ -100,7 +120,9 @@ function resources() { return `<header class="intro with-art">${art('b-tea','her
 function render() {
   if(resolvePrime){resolvePrime(false);resolvePrime=null;}
   const scroll=window.scrollY;
-  root.innerHTML=`<div class="app-shell ${welcomeShown?'welcome-mode':tab==='near'&&view==='list'?'finder-mode':tab==='near'&&view==='map'?'map-mode':tab==='read'&&!showPicks?'taste-mode':''}"><div class="mast"><img src="${appAsset('img/wordmark-320.webp')}" width="144" height="68" alt="Bookish"><span>Your book club, just more fun.</span></div><main id="main" tabindex="-1">${welcomeShown?welcome():tab==='club'?community.clubView():tab==='near'?near():tab==='read'?read():tab==='saved'?savedView():mePage==='resources'?resources():me()}</main><nav class="tabs" aria-label="Main navigation">${(Object.keys(titles) as Tab[]).map(t=>`<button data-tab="${t}" ${tab===t?'aria-current="page"':''}>${icon(t)}${titles[t]}</button>`).join('')}</nav></div><dialog id="detail" aria-labelledby="detail-title"></dialog><dialog id="notification-prime-dialog" aria-labelledby="prime-title"></dialog>`;
+  root.innerHTML=`<div class="app-shell ${welcomeShown?'arrival-mode':tab==='near'?'directory-mode':tab==='read'&&!showPicks?'taste-mode':''}"><div class="mast"><img src="${appAsset('img/wordmark-320.webp')}" width="144" height="68" alt="Bookish"><span>Your book club, just more fun.</span></div><main id="main" tabindex="-1">${welcomeShown?welcome():tab==='club'?community.clubView():tab==='near'?near():tab==='read'?read():tab==='saved'?savedView():mePage==='resources'?resources():me()}</main><nav class="tabs" aria-label="Main navigation">${(Object.keys(titles) as Tab[]).map(t=>`<button data-tab="${t}" ${tab===t?'aria-current="page"':''}>${icon(t)}${titles[t]}</button>`).join('')}</nav></div><dialog id="detail" aria-labelledby="detail-title"></dialog><dialog id="notification-prime-dialog" aria-labelledby="prime-title"></dialog>`;
+  const atlas=document.querySelector<HTMLElement>('#atlas');
+  if(atlas)drawAtlas(atlas,cityGroups(matchingClubs()),selectedCity);
   window.scrollTo(0,scroll);
   if(clubId) renderDetail();
   if(bookDetailId)renderBookDetail();
@@ -127,7 +149,7 @@ function showNotificationPrime():Promise<boolean>{
   d.showModal();d.oncancel=()=>{resolvePrime?.(false);resolvePrime=null;};
   return new Promise(resolve=>{resolvePrime=resolve;});
 }
-async function changeTab(t:Tab) { tab=t;mePage='home';clubId=null;bookDetailId=null;render();window.scrollTo(0,0);document.querySelector<HTMLElement>('#main')?.focus({preventScroll:true}); }
+async function changeTab(t:Tab) { resetAtlas();tab=t;mePage='home';clubId=null;bookDetailId=null;render();window.scrollTo(0,0);document.querySelector<HTMLElement>('#main')?.focus({preventScroll:true}); }
 function androidBack(){
   const prime=document.querySelector<HTMLDialogElement>('#notification-prime-dialog');
   if(prime?.open){prime.close();resolvePrime?.(false);resolvePrime=null;return;}
@@ -162,24 +184,31 @@ function openAppLink(value:string){
   }
 }
 async function cancelReminder(id:string) { const r=reminders[id]; if(!r)return; if(isNative) await Notifications.cancel({notifications:[{id:r.id}]}); delete reminders[id]; await persist(); render(); message('Reminder removed. Your club is still saved.'); }
-root.addEventListener('change',async e=>{const el=e.target as HTMLInputElement;if(el.id==='city'){selectedCity=el.value;pageSize=40;await writeStore('city',selectedCity);render();}if(el.id==='listing'){listing=el.value;pageSize=40;render();}if(el.id==='club-search'){clubQuery=el.value;pageSize=40;render();}});
+root.addEventListener('input',e=>{
+ const el=e.target as HTMLInputElement;
+ if(el.id!=='club-search'||(e as InputEvent).isComposing)return;
+ const cursor=el.selectionStart;clubQuery=el.value;pageSize=40;resetAtlas();render();
+ const next=document.querySelector<HTMLInputElement>('#club-search');
+ next?.focus({preventScroll:true});next?.setSelectionRange(cursor,cursor);
+});
+root.addEventListener('change',async e=>{const el=e.target as HTMLInputElement;if(el.id==='city'){resetAtlas();selectedCity=el.value;pageSize=40;await writeStore('city',selectedCity);render();}if(el.id==='listing'){listing=el.value;pageSize=40;render();}});
 root.addEventListener('click',async e=>{
   const b=(e.target as HTMLElement).closest<HTMLElement>('button');if(!b)return;
   linkedClubId=null;
   try {
-    if(welcomeShown&&(b.id==='welcome-find'||b.id==='redeem-invite'||b.id==='sign-in'||b.id==='create-club')){welcomeShown=false;await writeStore('welcomeSeen',true);if(b.id==='welcome-find'){render();window.scrollTo(0,0);return;}render();}
+    if(b.id==='arrival-invite'){document.getElementById('redeem-invite')?.click();return;}
+    if(welcomeShown&&(b.id==='welcome-find'||b.id==='redeem-invite'||b.id==='sign-in'||b.id==='create-club')){welcomeShown=false;await writeStore('welcomeSeen',true);if(b.id==='welcome-find'){tab='near';view='list';render();window.scrollTo(0,0);return;}render();}
     if(b.id==='prime-enable'||b.id==='prime-later'){document.querySelector<HTMLDialogElement>('#notification-prime-dialog')!.close();resolvePrime?.(b.id==='prime-enable');resolvePrime=null;return;}
     if(b.id==='notification-prime'){if(await showNotificationPrime()){if(isNative){const permission=await Notifications.requestPermissions();if(permission.display!=='granted')message('Enable Bookish notifications in Settings, then save your reminder here.');}else message('Save your meeting below to download its calendar reminder.');}return;}
     if(b.dataset.bookDetail){bookDetailId=b.dataset.bookDetail;renderBookDetail();return;}
     if(b.id==='close-book-detail'){document.querySelector<HTMLDialogElement>('#detail')!.close();bookDetailId=null;return;}
     if(b.dataset.savedSection){savedSection=b.dataset.savedSection as typeof savedSection;render();return;}
-    if(b.dataset.listing){listing=b.dataset.listing;render();return;}
-    if(b.id==='finder-back'){if(community.signedIn)await changeTab('club');else{welcomeShown=true;render();}return;}
-    if(b.id==='finder-filters'){const details=document.querySelector<HTMLDetailsElement>('#finder-options')!;details.open=!details.open;return;}
-    if(b.id==='clear-city'){selectedCity='';clubQuery='';listing='all';await writeStore('city','');render();return;}
+    if(b.dataset.listing){resetAtlas();pageSize=40;listing=b.dataset.listing;render();return;}
+    if(b.id==='finder-back'){window.scrollTo(0,0);if(community.signedIn)await changeTab('club');else{welcomeShown=true;render();}return;}
+    if(b.id==='clear-city'){resetAtlas();selectedCity='';clubQuery='';listing='all';await writeStore('city','');render();return;}
     if(community.handles(b)){await community.click(b);return;}
     if(b.id==='account-join-club'){if(currentClub())await community.join(currentClub()!.id,{name:currentClub()!.name});return;}
-    if(b.dataset.mapCity){selectedCity=b.dataset.mapCity;view='list';render();return;}
+    if(b.dataset.mapCity){selectedCity=b.dataset.mapCity;view='list';pageSize=40;resetAtlas();render();window.scrollTo(0,0);return;}
     if(b.id==='open-resources'||b.id==='back-to-me'){mePage=b.id==='open-resources'?'resources':'home';render();window.scrollTo(0,0);document.querySelector<HTMLElement>('#main')?.focus({preventScroll:true});return;}
     if(b.dataset.tab) {await changeTab(b.dataset.tab as Tab);return;}
     if(b.dataset.club){lastDetailTrigger=b;clubId=b.dataset.club;renderDetail();return;}
@@ -188,9 +217,9 @@ root.addEventListener('click',async e=>{
     if(b.dataset.save){const id=b.dataset.save,c=data.clubs.find(c=>c.id===id)||saved[id];if(!c)return;if(saved[id]){if(reminders[id])await cancelReminder(id);delete saved[id];}else saved[id]=c;await persist();render();return;}
     if(b.dataset.bookSave){const id=b.dataset.bookSave;bookSaved=bookSaved.includes(id)?bookSaved.filter(x=>x!==id):[...bookSaved,id];await persist();render();return;}
     if(b.dataset.cancel){await cancelReminder(b.dataset.cancel);return;}
-    if(b.dataset.view){view=b.dataset.view;render();if(view==='map'&&isIOS)await openMap();return;}
+    if(b.dataset.view){resetAtlas();view=b.dataset.view;render();if(view==='map'&&isIOS)await openMap();else if(window.innerWidth<870)window.scrollTo(0,0);return;}
     if(b.id==='native-map'){await openMap();return;}
-    if(b.id==='locate'){b.setAttribute('disabled','');b.textContent='Finding nearby cities…';try{position=await locate();selectedCity='';await writeStore('city','');render();message('Your location is ready. Let’s find your people.');}finally{b.removeAttribute('disabled');b.textContent='Use my location';}return;}
+    if(b.id==='locate'){resetAtlas();b.setAttribute('disabled','');b.textContent='Finding nearby cities…';try{position=await locate();selectedCity='';await writeStore('city','');render();message('Your location is ready. Let’s find your people.');}finally{b.removeAttribute('disabled');b.textContent='Use my location';}return;}
     if(b.id==='more'){pageSize+=40;render();return;}
     if(b.dataset.mood){const m=b.dataset.mood;taste.moods=taste.moods.includes(m)?taste.moods.filter(x=>x!==m):[...taste.moods,m];render();return;}
     if(b.dataset.length){taste.length=b.dataset.length;render();return;}
@@ -227,9 +256,18 @@ root.addEventListener('submit',async e=>{
     }
   } catch(err) {status.textContent=(err as Error).message||'Check your connection and try once more.';} finally{if(form.dataset.sent!=='true')button.disabled=false;}
 });
+// Retry the bundled jacket before the ordinary missing-cover handlers run.
+document.addEventListener('error',event=>{
+ const image=event.target;
+ if(!(image instanceof HTMLImageElement)||!image.dataset.offlineCover||!image.closest('.community-book-cover'))return;
+ event.stopImmediatePropagation();
+ const local=image.dataset.offlineCover;
+ delete image.dataset.offlineCover;
+ image.src=local;
+},true);
 root.addEventListener('error',e=>{const img=e.target as HTMLImageElement;if(img.tagName==='IMG'&&img.closest('.community-book-cover')){img.remove();}},true);
 root.addEventListener('load',e=>{const img=e.target as HTMLImageElement;if(img.tagName==='IMG'&&img.closest('.community-book-cover')&&img.naturalWidth<10)img.dispatchEvent(new Event('error'));},true);
-async function openMap(){const result=await CityMap.present({cities:cityGroups(),selected:selectedCity||undefined});if(result.cityKey){selectedCity=result.cityKey;view='list';pageSize=40;await writeStore('city',selectedCity);render();}}
+async function openMap(){const cities=cityGroups(matchingClubs());if(!cities.length)return;const result=await CityMap.present({cities,selected:selectedCity||undefined});if(result.cityKey){selectedCity=result.cityKey;view='list';pageSize=40;await writeStore('city',selectedCity);render();}}
 function refresh():Promise<void>{
  if(refreshTask)return refreshTask;
  refreshTask=refreshDirectory().finally(()=>{refreshTask=null;});
@@ -254,12 +292,12 @@ async function start(){
   saved=Object.fromEntries(data.clubs.filter(c=>ids.includes(c.id)).map(c=>[c.id,c]));
   await writeStore('saved',Object.keys(saved));
   [bookSaved,reminders,taste,selectedCity]=await Promise.all([readStore('bookSaved',[]),readStore('reminders',{}),readStore('taste',taste),readStore('city','')]);
-  welcomeShown=!inviteOnLaunch&&!await readStore('welcomeSeen',false);
+  welcomeShown=location.hash==='#welcome'||(!inviteOnLaunch&&location.hash!=='#find'&&!await readStore('welcomeSeen',false));
   remindersPrimed=await readStore('remindersPrimed',false);
   render();
   if(isAndroid)await NativeApp.addListener('backButton',androidBack);
   if(isNative){await NativeApp.addListener('appUrlOpen',event=>{if(event.url){if(isAndroid)openAppLink(event.url);else void community.openMessage(event.url);}});const launch=await NativeApp.getLaunchUrl();if(launch?.url){if(isAndroid)openAppLink(launch.url);else await community.openMessage(launch.url);}await Notifications.addListener('localNotificationActionPerformed',event=>{const id=event.notification.extra?.clubId;if(id&&(saved[id]||data.clubs.some(c=>c.id===id))){tab='saved';clubId=id;render();}});await NativeApp.addListener('resume',()=>{void refresh();});}
-  window.addEventListener('focus',()=>{void refresh();});
+  window.addEventListener('focus',()=>{if(!welcomeShown)void refresh();});
   document.addEventListener('visibilitychange',()=>{if(document.hidden){clearDiscovery();saved={};clubId=null;render();}else void refresh();});
 }
 void start().catch(()=>{root.innerHTML=`<main class="loading">${art('b-sleepy')}<h1>A fresh page awaits.</h1><p>Close and reopen Bookish to reload your bookshelf.</p></main>`;});

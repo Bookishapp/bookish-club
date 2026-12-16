@@ -23,5 +23,12 @@ test('recommendation evidence stays numeric and empty data stays empty',async()=
 test('malformed or failed data produces generic errors without leaking backend details',async()=>{
  await assert.rejects(loadLibrary(async()=>{throw Error('private email');},club),e=>e instanceof Error&&!e.message.includes('private'));
  for(const field of [{mean_hearts:6},{rated_count:-1},{status:'ranking'},{my_rating:{hearts:2.5,take:'',anonymous:true}}])await assert.rejects(loadLibrary(async()=>({...payload,books:[{...row,...field}]}),club),/unavailable/i);
- assert.equal(ratingLabel(4),'4 hearts, really liked it');assert.equal(ratingLabel(0),'Choose your hearts');
+ assert.equal(ratingLabel(4),'4 stars, really liked it');assert.equal(ratingLabel(0),'Choose your stars');
+});
+
+test('club taste includes only visible, finished books with a clear preference', async()=>{
+ const {clubTaste}=await import('../src/library.ts');
+ const entry=(meanHearts:number|null,ratedCount=5,status='finished')=>({meanHearts,ratedCount,status});
+ const loved=entry(4), miss=entry(2.8);
+ assert.deepEqual(clubTaste([entry(5,4),entry(null),entry(4.5,6,'reading'),entry(3),miss,loved] as any),{favorites:[loved],misses:[miss]});
 });

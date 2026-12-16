@@ -17,9 +17,9 @@ export function renderStoreDownloads(base = '', stores = STORE_URLS) {
 
 // Shared by static layouts and the web-only app packaging step.
 export const STORE_CSS = `
-.store-downloads{box-sizing:border-box;position:relative;isolation:isolate;width:100%;padding:32px 20px;margin:0;background:#f6eedf;color:#351722;text-align:center;font:400 16px/1.5 system-ui,sans-serif}
-.store-downloads .store-downloads__title{margin:0;color:#351722;font:700 25px/1.2 Georgia,serif;letter-spacing:0;text-transform:none}
-.store-downloads .store-downloads__intro{margin:10px 0 12px;color:#351722}
+.store-downloads{box-sizing:border-box;position:relative;isolation:isolate;width:100%;padding:32px 20px;margin:0;background:#fce4ef;color:#35182c;text-align:center;font:400 16px/1.5 system-ui,sans-serif}
+.store-downloads .store-downloads__title{margin:0;color:#35182c;font:700 25px/1.2 Georgia,serif;letter-spacing:0;text-transform:none}
+.store-downloads .store-downloads__intro{margin:10px 0 12px;color:#35182c}
 .store-downloads__platforms{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 20px}
 .store-downloads .store-downloads__badge{display:inline-flex;flex:none;padding:12px;line-height:0;transform:none;background:none;border:0;box-shadow:none}
 .store-downloads .store-downloads__badge img{display:block;width:auto;height:48px;max-width:none;margin:0;border:0;border-radius:0;transform:none;filter:none;box-shadow:none}
