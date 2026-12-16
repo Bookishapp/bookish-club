@@ -54,11 +54,23 @@ private final class BookishMapController: UIViewController, MKMapViewDelegate, U
     required init?(coder: NSCoder) { fatalError("Use the city initializer") }
     override func viewDidLoad() {
         super.viewDidLoad()
-        title = "A city of stories"
+        title = "Find your people"
         navigationItem.rightBarButtonItem = UIBarButtonItem(barButtonSystemItem: .done, target: self, action: #selector(done))
-        view.backgroundColor = .systemBackground
+        let cherry = UIColor(red: 73/255, green: 13/255, blue: 43/255, alpha: 1)
+        view.backgroundColor = cherry
+        let bar = UINavigationBarAppearance()
+        bar.configureWithOpaqueBackground()
+        bar.backgroundColor = cherry
+        bar.titleTextAttributes = [.foregroundColor: UIColor.white, .font: UIFont(name: "Georgia", size: 21) ?? UIFont.preferredFont(forTextStyle: .headline)]
+        navigationItem.standardAppearance = bar
+        navigationItem.scrollEdgeAppearance = bar
+        navigationController?.navigationBar.tintColor = UIColor(red: 1, green: 171/255, blue: 201/255, alpha: 1)
+        map.layer.cornerRadius = 22
+        map.layer.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
+        map.clipsToBounds = true
         let note = UILabel()
-        note.text = "Pins show city centers. Tap a pin to find clubs."
+        note.text = "Tap a book to explore clubs. Pins show city centers only."
+        note.textColor = .white
         note.font = .preferredFont(forTextStyle: .footnote)
         note.numberOfLines = 0
         note.textAlignment = .center
@@ -96,7 +108,7 @@ private final class BookishMapController: UIViewController, MKMapViewDelegate, U
         guard annotation is CityPin else { return nil }
         let pin = (mapView.dequeueReusableAnnotationView(withIdentifier: "city") as? MKMarkerAnnotationView) ?? MKMarkerAnnotationView(annotation: annotation, reuseIdentifier: "city")
         pin.annotation = annotation
-        pin.markerTintColor = UIColor(red: 29/255, green: 90/255, blue: 70/255, alpha: 1)
+        pin.markerTintColor = UIColor(red: 16/255, green: 73/255, blue: 63/255, alpha: 1)
         pin.glyphImage = UIImage(systemName: "books.vertical.fill")
         pin.clusteringIdentifier = "bookish-cities"
         pin.canShowCallout = true

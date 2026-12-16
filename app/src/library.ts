@@ -39,7 +39,7 @@ export async function loadLibrary(rpc:LibraryRPC,clubId:string):Promise<ClubLibr
  try{if(!uuid(clubId))throw Error();const data=object(await rpc('bookish_library',{p_club:clubId}));const club=object(data.club);if(club.id!==clubId||!Array.isArray(data.books))throw Error();const books=data.books.map(parseShelfBook);if(new Set(books.map(b=>b.book.id)).size!==books.length)throw Error();return {club:{id:clubId,name:nonempty(club.name),createdAt:nonempty(club.created_at)},books};}catch{throw unavailable();}
 }
 export async function saveBookRating(rpc:LibraryRPC,clubId:string,bookId:string,rating:BookRating):Promise<ShelfBook>{
- if(!uuid(clubId)||!bookId.trim()||!Number.isInteger(rating.hearts)||rating.hearts<1||rating.hearts>5)throw new Error('Choose 1 to 5 hearts for your rating.');
+ if(!uuid(clubId)||!bookId.trim()||!Number.isInteger(rating.hearts)||rating.hearts<1||rating.hearts>5)throw new Error('Choose 1 to 5 stars for your rating.');
  if(typeof rating.anonymous!=='boolean')throw new Error('Choose an attribution for your rating.');
  if(typeof rating.take!=='string'||[...rating.take].length>280)throw new Error('A take can be up to 280 characters.');
  try{return parseShelfBook(await rpc('bookish_rate_book',{p_club:clubId,p_book:bookId,p_hearts:rating.hearts,p_take:rating.take.trim(),p_anonymous:rating.anonymous}));}catch{throw unavailable('rating');}
@@ -51,5 +51,15 @@ export async function actOnRating(rpc:LibraryRPC,ratingId:string,action:'report'
  try{if(!uuid(ratingId)||!['report','hide','block'].includes(action))throw Error();await rpc('bookish_rating_action',{p_rating:ratingId,p_action:action,p_reason:reason});}catch{throw unavailable('shelf');}
 }
 export function ratingLabel(value:number):string{
- return ['Choose your hearts','1 heart, not for me','2 hearts, had its moments','3 hearts, liked it','4 hearts, really liked it','5 hearts, loved it'][value]??'Choose your hearts';
+ return ['Choose your stars','1 star, not for me','2 stars, had its moments','3 stars, liked it','4 stars, really liked it','5 stars, loved it'][value]??'Choose your stars';
+}
+
+// Only use club-level averages already visible on the shared shelf.
+export function clubTaste(books: ShelfBook[]) {
+ const rated = books.filter(b => b.status === 'finished' && b.ratedCount >= 5 && b.meanHearts != null)
+   .sort((a,b) => b.meanHearts! - a.meanHearts!);
+ return {
+   favorites: rated.filter(b => b.meanHearts! >= 4).slice(0,3),
+   misses: rated.filter(b => b.meanHearts! < 3).reverse().slice(0,3),
+ };
 }

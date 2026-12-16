@@ -50,13 +50,16 @@ enum CardRenderer {
         }
     }
     static func header(title: String, eyebrow: String, detail: String, kind: CardKind) {
-        UIImage(named: "BookishOxblood")?.draw(in: CGRect(x: 0, y: 0, width: 600, height: 220))
+        BookishTheme.wine.setFill()
+        let header = CGRect(x: 0, y: 0, width: 600, height: 220)
+        UIRectFill(header)
+        UIImage(named: "BookishOxblood")?.draw(in: header, blendMode: .normal, alpha: 0.36)
         let note = CGRect(x: 28, y: 26, width: 385, height: 174)
         let context = UIGraphicsGetCurrentContext()!
         context.saveGState(); context.translateBy(x: note.midX, y: note.midY); context.rotate(by: -0.035)
         context.translateBy(x: -note.midX, y: -note.midY)
-        BookishTheme.hex(0xF5E3AD).setFill(); UIBezierPath(roundedRect: note, cornerRadius: 9).fill()
-        UIImage(named: "BookishPaper")?.draw(in: note, blendMode: .multiply, alpha: 0.35)
+        BookishTheme.hex(0xfffdff).setFill(); UIBezierPath(roundedRect: note, cornerRadius: 9).fill()
+        UIImage(named: "BookishPaper")?.draw(in: note, blendMode: .multiply, alpha: 0.04)
         text(eyebrow, CGRect(x: 49, y: 44, width: 340, height: 31), size: 22, bold: true, color: BookishTheme.wine)
         text(title, CGRect(x: 49, y: 82, width: 340, height: detail.isEmpty ? 105 : 63), size: 36, serif: true)
         if !detail.isEmpty { text(detail, CGRect(x: 49, y: 153, width: 320, height: 37), size: 22) }

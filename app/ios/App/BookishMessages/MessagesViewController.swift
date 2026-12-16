@@ -107,7 +107,7 @@ final class MessagesViewController: MSMessagesAppViewController, UITextFieldDele
         configure(pageField, placeholder: "Page number"); pageField.keyboardType = .numberPad
         nameField.autocapitalizationType = .words; nameField.returnKeyType = .done
         choices.axis = .vertical; choices.spacing = 0; content.addArrangedSubview(choices)
-        votePaper.alpha = 0.3; votePaper.contentMode = .scaleAspectFill; votePaper.clipsToBounds = true
+        votePaper.alpha = 0.04; votePaper.contentMode = .scaleAspectFill; votePaper.clipsToBounds = true
         votePaper.isAccessibilityElement = false; votePaper.translatesAutoresizingMaskIntoConstraints = false
         // The paper texture is decoration only. Without these, its 804 pt intrinsic height sizes the
         // choices stack (even while hidden for RSVP), and the selected row stretches to fill it.
@@ -312,7 +312,7 @@ final class MessagesViewController: MSMessagesAppViewController, UITextFieldDele
         voteInApp.isHidden = state.kind != .vote
         summaryCard.backgroundColor = state.kind == .bookmarks ? BookishTheme.deepGreen : BookishTheme.card
         summaryLabel.textColor = state.kind == .bookmarks ? BookishTheme.mint : BookishTheme.muted
-        choices.backgroundColor = state.kind == .vote ? BookishTheme.hex(0xF5E3AD) : .clear
+        choices.backgroundColor = state.kind == .vote ? BookishTheme.hex(0xfffdff) : .clear
         votePaper.isHidden = state.kind != .vote; voteTape.isHidden = state.kind != .vote
         choices.clipsToBounds = true
         choices.layer.cornerRadius = 14
