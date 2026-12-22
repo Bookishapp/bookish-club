@@ -26,6 +26,11 @@ export function bindBookPickers(scope:HTMLElement,onChoose?:(book:Book,name:stri
    select.dispatchEvent(new Event('change',{bubbles:true}));
   };
   input.addEventListener('input',()=>search.update(input.value));
+  input.addEventListener('keydown',event=>{
+   if(event.key!=='Enter'||event.isComposing||!input.value.trim())return;
+   // Retry an incomplete search without submitting the host's previous choice.
+   event.preventDefault();search.update(input.value);
+  });
   select.addEventListener('change',()=>{const book=findBook(select.value);if(book)onChoose?.(book,select.name);});
   picker.addEventListener('click',event=>{
    const button=(event.target as HTMLElement).closest<HTMLButtonElement>('button');if(!button)return;

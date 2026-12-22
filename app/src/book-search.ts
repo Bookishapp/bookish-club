@@ -45,25 +45,31 @@ export function googleBooks(value:unknown):Book[]{
 }
 export type BookRequest=(url:string,signal:AbortSignal)=>Promise<unknown>;
 const request:BookRequest=async(url,signal)=>{const r=await fetch(url,{signal});if(!r.ok)throw Error('search');return r.json();};
-export async function searchBooks(books:Book[],query:string,fetchJSON:BookRequest=request,signal?:AbortSignal,timeout=5000,display?:(books:Book[])=>void,initial:Book[]=[]):Promise<Book[]>{
+export async function searchBooks(books:Book[],query:string,fetchJSON:BookRequest=request,signal?:AbortSignal,timeout=5000,display?:(books:Book[])=>void,initial:Book[]=[],onComplete?:()=>void):Promise<Book[]>{
  const q=query.trim();if(q.length<2||signal?.aborted)return mergeBookResults(books,[],q);
  const controller=new AbortController();const cancel=()=>controller.abort();signal?.addEventListener('abort',cancel,{once:true});
  const ol=new URLSearchParams({q,fields:'key,title,author_name,cover_i,number_of_pages_median,first_publish_year',limit:'10'});
  const google=new URLSearchParams({q,maxResults:'10',fields:'items(volumeInfo(title,authors,publishedDate,pageCount,imageLinks(thumbnail,smallThumbnail)))'});
- let live:Book[]=initial;
+ let live:Book[]=initial,validSources=0,newHits=0;
  const timer=setTimeout(cancel,timeout);
  let stop:()=>void=()=>{};
  const stopped=new Promise<void>(resolve=>{stop=resolve;controller.signal.addEventListener('abort',stop,{once:true});});
  try{
   await Promise.race([Promise.allSettled([
-   {url:`https://openlibrary.org/search.json?${ol}`,parse:openLibraryBooks},
-   {url:`https://www.googleapis.com/books/v1/volumes?${google}`,parse:googleBooks},
-  ].map(async({url,parse})=>{
+   {url:`https://openlibrary.org/search.json?${ol}`,parse:openLibraryBooks,field:'docs'},
+   {url:`https://www.googleapis.com/books/v1/volumes?${google}`,parse:googleBooks,field:'items'},
+  ].map(async({url,parse,field})=>{
    const response=await fetchJSON(url,controller.signal);
    if(controller.signal.aborted)return;
-   live=mergeBookResults([], [...live,...parse(response)],q);
+   const hits=parse(response);
+   const rows=(response as Record<string,unknown>)?.[field];
+   if(Array.isArray(rows)&&(rows.length===0||hits.length>0))validSources++;
+   newHits+=hits.length;
+   live=mergeBookResults([], [...live,...hits],q);
    display?.(mergeBookResults(books,live,q));
   })),stopped]);
+  // A partial list can paint immediately, but must not block a retry.
+  if(!controller.signal.aborted&&validSources===2&&newHits>0)onComplete?.();
   return mergeBookResults(books,live,q);
  }finally{clearTimeout(timer);controller.signal.removeEventListener('abort',stop);signal?.removeEventListener('abort',cancel);}
 }
@@ -86,10 +92,10 @@ export function createBookSearch(books:()=>Book[],display:(books:Book[])=>void,f
     if(version!==generation||controller.signal.aborted)return;
     found=results;cache.set(key,{books:results,complete:false});
     if(cache.size>100)cache.delete(cache.keys().next().value!);display(results);
-   },cached?.books);
-   if(version===generation&&!controller.signal.aborted&&found){
-    cache.set(key,{books:found,complete:true});
-   }
+   },cached?.books,()=>{
+    if(version===generation&&!controller.signal.aborted&&found)cache.set(key,{books:found,complete:true});
+   });
+   if(version===generation&&!cache.get(key)?.complete)currentQuery=undefined;
   },150);
  }};
 }
