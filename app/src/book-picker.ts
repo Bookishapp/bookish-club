@@ -14,7 +14,7 @@ export function bindBookPickers(scope:HTMLElement,onChoose?:(book:Book,name:stri
   if(picker.dataset.bound)continue;picker.dataset.bound='true';
   const input=picker.querySelector<HTMLInputElement>('[data-book-query]')!,results=picker.querySelector<HTMLElement>('[data-book-results]')!,select=picker.querySelector<HTMLSelectElement>('select')!,error=picker.querySelector<HTMLElement>('[data-book-error]')!;
   let hits:Book[]=[];
-  const search=createBookSearch(()=>data.books,books=>{if(!picker.isConnected){search.cancel();return;}hits=books;renderBookResults(results,books,input.value);});
+  const search=createBookSearch(()=>data.books,(books,state)=>{if(!picker.isConnected){search.cancel();return;}hits=books;renderBookResults(results,books,input.value,state);});
   const observer=new MutationObserver(()=>{if(!picker.isConnected){search.cancel();observer.disconnect();}});
   observer.observe(picker.ownerDocument.body,{childList:true,subtree:true});
   const choose=async(book:Book)=>{
@@ -55,6 +55,7 @@ export function bindBookPickers(scope:HTMLElement,onChoose?:(book:Book,name:stri
   picker.addEventListener('click',event=>{
    const button=(event.target as HTMLElement).closest<HTMLButtonElement>('button');if(!button)return;
    if(button.dataset.bookHit!==undefined){const book=hits[Number(button.dataset.bookHit)];if(book)void choose(book);}
+   if(button.hasAttribute('data-book-retry'))search.retry(input.value);
    if(button.hasAttribute('data-book-add')){
     try{const book=manualBook(picker.querySelector<HTMLInputElement>('[data-book-title]')!.value,picker.querySelector<HTMLInputElement>('[data-book-author]')!.value);void choose(book);}
     catch(e){error.textContent=(e as Error).message;}

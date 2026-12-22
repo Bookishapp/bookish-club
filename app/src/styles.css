@@ -6,7 +6,8 @@ body{margin:0;min-height:100dvh;background:var(--paper-glow),var(--paper-texture
 button,input,select,textarea{font:inherit}
 button,a,input,select,textarea{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 button{cursor:pointer;min-height:var(--target);border:0}
-button:disabled{opacity:.6;cursor:wait}
+button:disabled,[data-book-retry][aria-disabled=true]{opacity:.6;cursor:wait}
+[data-book-retry]{margin:10px 0}
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--wine);outline-offset:3px}
 a{color:var(--wine);text-underline-offset:3px}
 input,select,textarea{width:100%;min-width:0;min-height:var(--control-height);padding:13px 14px;border:1px solid var(--line);border-radius:var(--radius-small);color:var(--ink);background:var(--card);font-size:16px}

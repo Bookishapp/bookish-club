@@ -44,23 +44,48 @@ export function googleBooks(value:unknown):Book[]{
  });
 }
 export type BookRequest=(url:string,signal:AbortSignal)=>Promise<unknown>;
-const request:BookRequest=async(url,signal)=>{const r=await fetch(url,{signal});if(!r.ok)throw Error('search');return r.json();};
-export async function searchBooks(books:Book[],query:string,fetchJSON:BookRequest=request,signal?:AbortSignal,timeout=5000,display?:(books:Book[])=>void,initial:Book[]=[],onComplete?:()=>void):Promise<Book[]>{
+const request:BookRequest=async(url,signal)=>{const r=await fetch(url,{signal});if(!r.ok)throw Object.assign(Error('search'),{status:r.status});return r.json();};
+export type SearchState='searching'|'done'|'failed';
+const searchLimit=10000,retryDelay=600;
+// A 4xx other than 429 will answer the same way again. Everything else may be a passing fault.
+const canRetry=(error:unknown)=>{const status=(error as {status?:unknown}|null)?.status;return typeof status!=='number'||status===429||status<400||status>=500;};
+const pause=(ms:number,signal:AbortSignal)=>new Promise<void>(resolve=>{
+ const end=()=>{clearTimeout(timer);signal.removeEventListener('abort',end);resolve();};
+ const timer=setTimeout(end,ms);signal.addEventListener('abort',end,{once:true});
+});
+// onState reports how the search ended, and whether only the wait before a retry is left. A cancelled search never ends.
+export async function searchBooks(books:Book[],query:string,fetchJSON:BookRequest=request,signal?:AbortSignal,timeout=searchLimit,display?:(books:Book[])=>void,initial:Book[]=[],onComplete?:()=>void,onState?:(state:SearchState,waiting?:boolean)=>void):Promise<Book[]>{
  const q=query.trim();if(q.length<2||signal?.aborted)return mergeBookResults(books,[],q);
  const controller=new AbortController();const cancel=()=>controller.abort();signal?.addEventListener('abort',cancel,{once:true});
  const ol=new URLSearchParams({q,fields:'key,title,author_name,cover_i,number_of_pages_median,first_publish_year',limit:'10'});
  const google=new URLSearchParams({q,maxResults:'10',fields:'items(volumeInfo(title,authors,publishedDate,pageCount,imageLinks(thumbnail,smallThumbnail)))'});
- let live:Book[]=initial,validSources=0,newHits=0;
+ let live:Book[]=initial,validSources=0,newHits=0,openLibraryAnswered=false,waiting=false,googleSettled=false;
  const timer=setTimeout(cancel,timeout);
  let stop:()=>void=()=>{};
  const stopped=new Promise<void>(resolve=>{stop=resolve;controller.signal.addEventListener('abort',stop,{once:true});});
+ const progress=()=>{if(!controller.signal.aborted)onState?.('searching',waiting&&googleSettled);};
+ const openLibrary=async(url:string)=>{
+  const read=async()=>{
+   const response=await fetchJSON(url,controller.signal);
+   if(!Array.isArray((response as {docs?:unknown}|null)?.docs))throw Error('search');
+   return response;
+  };
+  try{return await read();}catch(error){
+   if(controller.signal.aborted||!canRetry(error))throw error;
+   waiting=true;progress();await pause(retryDelay,controller.signal);waiting=false;
+   if(controller.signal.aborted)throw error;
+   progress();return read();
+  }
+ };
+ const googleOnce=(url:string)=>fetchJSON(url,controller.signal).finally(()=>{googleSettled=true;if(waiting)progress();});
  try{
   await Promise.race([Promise.allSettled([
-   {url:`https://openlibrary.org/search.json?${ol}`,parse:openLibraryBooks,field:'docs'},
-   {url:`https://www.googleapis.com/books/v1/volumes?${google}`,parse:googleBooks,field:'items'},
-  ].map(async({url,parse,field})=>{
-   const response=await fetchJSON(url,controller.signal);
+   {url:`https://openlibrary.org/search.json?${ol}`,parse:openLibraryBooks,field:'docs',load:openLibrary},
+   {url:`https://www.googleapis.com/books/v1/volumes?${google}`,parse:googleBooks,field:'items',load:googleOnce},
+  ].map(async({url,parse,field,load})=>{
+   const response=await load(url);
    if(controller.signal.aborted)return;
+   if(field==='docs')openLibraryAnswered=true;
    const hits=parse(response);
    const rows=(response as Record<string,unknown>)?.[field];
    if(Array.isArray(rows)&&(rows.length===0||hits.length>0))validSources++;
@@ -70,32 +95,41 @@ export async function searchBooks(books:Book[],query:string,fetchJSON:BookReques
   })),stopped]);
   // A partial list can paint immediately, but must not block a retry.
   if(!controller.signal.aborted&&validSources===2&&newHits>0)onComplete?.();
+  if(!signal?.aborted)onState?.(openLibraryAnswered?'done':'failed');
   return mergeBookResults(books,live,q);
  }finally{clearTimeout(timer);controller.signal.removeEventListener('abort',stop);signal?.removeEventListener('abort',cancel);}
 }
 // Share lookups across picker instances, including rows seen before selection.
 type CachedSearch={books:Book[];complete:boolean};
 const caches=new WeakMap<BookRequest,Map<string,CachedSearch>>();
-export function createBookSearch(books:()=>Book[],display:(books:Book[])=>void,fetchJSON:BookRequest=request){
+export function createBookSearch(books:()=>Book[],display:(books:Book[],state:SearchState)=>void,fetchJSON:BookRequest=request){
  let timer:ReturnType<typeof setTimeout>|undefined,active:AbortController|undefined,generation=0,currentQuery:string|undefined;
+ let state:SearchState='done',waiting=false;
  let cache=caches.get(fetchJSON);if(!cache){cache=new Map();caches.set(fetchJSON,cache);}
- const cancel=()=>{generation++;currentQuery=undefined;clearTimeout(timer);active?.abort();};
- return {cancel,update(query:string){
-  const key=normalized(query);if(key===currentQuery)return;
+ const cancel=()=>{generation++;currentQuery=undefined;state='done';waiting=false;clearTimeout(timer);active?.abort();};
+ const update=(query:string)=>{
+  // Return can start over during the wait before a retry, when no request is out.
+  const key=normalized(query);if(key===currentQuery&&!waiting)return;
   cancel();currentQuery=key;const version=generation,cached=cache.get(key);
-  display(mergeBookResults(books(),cached?.books||[],query));
-  if(query.trim().length<2||cached?.complete)return;
+  const live=query.trim().length>=2&&!cached?.complete;
+  state=live?'searching':'done';
+  display(mergeBookResults(books(),cached?.books||[],query),state);
+  if(!live||version!==generation)return;
   timer=setTimeout(async()=>{
    const controller=new AbortController();active=controller;
-   let found:Book[]|undefined=cached?.books;
-   await searchBooks(books(),query,fetchJSON,controller.signal,5000,results=>{
+   let found:Book[]|undefined=cached?.books,ended:SearchState='failed';
+   const results=await searchBooks(books(),query,fetchJSON,controller.signal,searchLimit,results=>{
     if(version!==generation||controller.signal.aborted)return;
     found=results;cache.set(key,{books:results,complete:false});
-    if(cache.size>100)cache.delete(cache.keys().next().value!);display(results);
+    if(cache.size>100)cache.delete(cache.keys().next().value!);display(results,'searching');
    },cached?.books,()=>{
     if(version===generation&&!controller.signal.aborted&&found)cache.set(key,{books:found,complete:true});
-   });
-   if(version===generation&&!cache.get(key)?.complete)currentQuery=undefined;
+   },(next,paused=false)=>{ended=next;if(version===generation)waiting=paused;});
+   if(version!==generation)return;
+   if(!cache.get(key)?.complete)currentQuery=undefined;
+   state=ended;display(results,state);
   },150);
- }};
+ };
+ // Try again reruns a finished query. Presses while one is running do nothing.
+ return {cancel,update,retry(query:string){if(state==='searching')return;currentQuery=undefined;update(query);}};
 }
