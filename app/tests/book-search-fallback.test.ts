@@ -4,6 +4,7 @@ import type {TestContext} from 'node:test';
 import {JSDOM} from 'jsdom';
 import {createBookSearch,searchBooks} from '../src/book-search.ts';
 import {bindBookPickers,bookPicker} from '../src/book-picker.ts';
+import {renderBookResults} from '../src/book-picker-results.ts';
 import {data} from '../src/data.ts';
 import type {Book} from '../src/domain.ts';
 
@@ -242,4 +243,40 @@ test('searchBooks alone retries too, and reports a cancel as neither done nor fa
  const cancelled=searchBooks([],'later',undefined,controller.signal,undefined,undefined,undefined,undefined,state=>states.push(state));
  await flush();controller.abort();await cancelled;await wait(t,20000);
  assert.ok(!states.some(s=>s==='done'||s==='failed'));
+});
+
+test('a good Open Library answer is remembered while Google returns 429',async t=>{
+ const net=network(t,[{body:eden}]),e=engine();
+ e.search.update('remembered eden');await wait(t,150);
+ assert.deepEqual(e.last(),{titles:['East of Eden'],state:'done'});
+ for(let visit=0;visit<4;visit++){
+  e.search.cancel();e.search.update('remembered eden');await wait(t,150);
+  assert.deepEqual(e.last(),{titles:['East of Eden'],state:'done'});
+ }
+ assert.equal(net.count('ol'),1);assert.equal(net.count('google'),1);
+});
+test('an empty Open Library answer is asked again on the next visit',async t=>{
+ const net=network(t,(_q,attempt)=>({body:attempt===1?{docs:[]}:eden})),e=engine();
+ e.search.update('late eden');await wait(t,150);assert.equal(e.last().state,'done');
+ e.search.cancel();e.search.update('late eden');await wait(t,150);
+ assert.deepEqual(e.last().titles,['East of Eden']);assert.equal(net.count('ol'),2);
+});
+test('typing keeps one searching message, and one character claims nothing',()=>{
+ const {document}=new JSDOM('<div></div>').window,box=document.querySelector('div')!;
+ renderBookResults(box,[],'1','done');assert.equal(box.textContent,'');
+ renderBookResults(box,[],'19','searching');const status=box.querySelector('[data-book-status]');
+ assert.equal(box.textContent,searching);
+ renderBookResults(box,[],'198','searching');assert.equal(box.querySelector('[data-book-status]'),status);
+ renderBookResults(box,[],'198','failed');assert.ok(box.querySelector('[data-book-retry]'));
+ renderBookResults(box,[],'1984','searching');assert.equal(box.querySelector('[data-book-retry]'),null);assert.equal(box.textContent,searching);
+});
+test('holding Return never repeats a search',async t=>{
+ const dom=new JSDOM(`<form>${bookPicker('book')}</form>`),w=dom.window;
+ const saved=['MutationObserver','Option','Event'].map(key=>[key,Object.getOwnPropertyDescriptor(globalThis,key)] as const);
+ for(const [key] of saved)Object.defineProperty(globalThis,key,{value:(w as any)[key],configurable:true,writable:true});
+ cleanup=()=>{w.document.body.replaceChildren();for(const [key,old] of saved)old?Object.defineProperty(globalThis,key,old):delete (globalThis as any)[key];};
+ const net=network(t,[{status:503}]);data.books=[];bindBookPickers(w.document.body);
+ const input=w.document.querySelector<HTMLInputElement>('[data-book-query]')!;input.value='held return';input.dispatchEvent(new w.Event('input',{bubbles:true}));
+ for(let i=0;i<60;i++){const e=new w.KeyboardEvent('keydown',{key:'Enter',repeat:true,bubbles:true,cancelable:true});input.dispatchEvent(e);assert.ok(e.defaultPrevented);await wait(t,50);}
+ assert.equal(net.count('ol'),2);assert.equal(net.count('google'),1);
 });

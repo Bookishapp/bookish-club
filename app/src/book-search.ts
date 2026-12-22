@@ -59,7 +59,7 @@ export async function searchBooks(books:Book[],query:string,fetchJSON:BookReques
  const controller=new AbortController();const cancel=()=>controller.abort();signal?.addEventListener('abort',cancel,{once:true});
  const ol=new URLSearchParams({q,fields:'key,title,author_name,cover_i,number_of_pages_median,first_publish_year',limit:'10'});
  const google=new URLSearchParams({q,maxResults:'10',fields:'items(volumeInfo(title,authors,publishedDate,pageCount,imageLinks(thumbnail,smallThumbnail)))'});
- let live:Book[]=initial,validSources=0,newHits=0,openLibraryAnswered=false,waiting=false,googleSettled=false;
+ let live:Book[]=initial,validSources=0,newHits=0,openLibraryAnswered=false,openLibraryHits=0,waiting=false,googleSettled=false;
  const timer=setTimeout(cancel,timeout);
  let stop:()=>void=()=>{};
  const stopped=new Promise<void>(resolve=>{stop=resolve;controller.signal.addEventListener('abort',stop,{once:true});});
@@ -87,14 +87,15 @@ export async function searchBooks(books:Book[],query:string,fetchJSON:BookReques
    if(controller.signal.aborted)return;
    if(field==='docs')openLibraryAnswered=true;
    const hits=parse(response);
+   if(field==='docs')openLibraryHits=hits.length;
    const rows=(response as Record<string,unknown>)?.[field];
    if(Array.isArray(rows)&&(rows.length===0||hits.length>0))validSources++;
    newHits+=hits.length;
    live=mergeBookResults([], [...live,...hits],q);
    display?.(mergeBookResults(books,live,q));
   })),stopped]);
-  // A partial list can paint immediately, but must not block a retry.
-  if(!controller.signal.aborted&&validSources===2&&newHits>0)onComplete?.();
+  // Open Library rows settle a search, since Google often refuses anonymous calls. Anything less must not block a retry.
+  if(!signal?.aborted&&(openLibraryHits>0||!controller.signal.aborted&&validSources===2&&newHits>0))onComplete?.();
   if(!signal?.aborted)onState?.(openLibraryAnswered?'done':'failed');
   return mergeBookResults(books,live,q);
  }finally{clearTimeout(timer);controller.signal.removeEventListener('abort',stop);signal?.removeEventListener('abort',cancel);}

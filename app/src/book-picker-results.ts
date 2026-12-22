@@ -31,8 +31,12 @@ function renderStatus(container:HTMLElement,hasRows:boolean,state:SearchState){
 
 export function renderBookResults(container:HTMLElement,books:Book[],query:string,state:SearchState='done'){
  const key=query.trim().toLowerCase();
- if(container.dataset.query!==key){container.replaceChildren();container.dataset.query=key;}
- if(!key)return;
+ if(container.dataset.query!==key){
+  // Keep the message element between keystrokes, so it is announced once.
+  container.querySelector('ul')?.remove();container.querySelector('[data-book-retry]')?.remove();container.dataset.query=key;
+ }
+ // Live search starts at two characters, so one character with no catalog match says nothing.
+ if(!key||key.length<2&&!books.length){container.replaceChildren();return;}
  let list=container.querySelector<HTMLUListElement>('ul');
  if(books.length&&!list){list=container.ownerDocument.createElement('ul');list.className='search-hits';container.prepend(list);}
  renderStatus(container,!!list,state);

@@ -49,7 +49,7 @@ export function bindBookPickers(scope:HTMLElement,onChoose?:(book:Book,name:stri
   input.addEventListener('keydown',event=>{
    if(event.key!=='Enter'||event.isComposing||!input.value.trim())return;
    // Retry an incomplete search without submitting the host's previous choice.
-   event.preventDefault();search.update(input.value);
+   event.preventDefault();if(!event.repeat)search.update(input.value);
   });
   select.addEventListener('change',()=>{const book=findBook(select.value);if(book)onChoose?.(book,select.name);});
   picker.addEventListener('click',event=>{
