@@ -25,6 +25,26 @@ export function bindBookPickers(scope:HTMLElement,onChoose?:(book:Book,name:stri
    input.value='';results.innerHTML='';error.textContent='';
    select.dispatchEvent(new Event('change',{bubbles:true}));
   };
+  // The club form may still have a valid earlier book while its replacement is being found.
+  if(select.form?.id==='room-book'&&select.name==='book'&&!select.multiple){
+   const title=picker.querySelector<HTMLInputElement>('[data-book-title]')!;
+   const author=picker.querySelector<HTMLInputElement>('[data-book-author]')!;
+   const pending=()=>{
+    const editing=[input,title,author].some(field=>field.value.trim()!=='');
+    select.setCustomValidity(editing?'Choose a book or clear the search, title, and author fields to keep your last pick.':'');
+   };
+   for(const field of [input,title,author])field.addEventListener('input',pending);
+   select.addEventListener('change',()=>{
+    if(!select.value)return;
+    search.cancel();hits=[];results.replaceChildren();error.textContent='';
+    input.value=title.value=author.value='';pending();
+   });
+   select.form.addEventListener('reset',event=>queueMicrotask(()=>{
+    if(event.defaultPrevented)return;
+    search.cancel();hits=[];results.replaceChildren();error.textContent='';pending();
+   }));
+   pending();
+  }
   input.addEventListener('input',()=>search.update(input.value));
   input.addEventListener('keydown',event=>{
    if(event.key!=='Enter'||event.isComposing||!input.value.trim())return;
