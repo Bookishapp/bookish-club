@@ -60,8 +60,10 @@ enum CardRenderer {
         context.translateBy(x: -note.midX, y: -note.midY)
         BookishTheme.hex(0xfffdff).setFill(); UIBezierPath(roundedRect: note, cornerRadius: 9).fill()
         UIImage(named: "BookishPaper")?.draw(in: note, blendMode: .multiply, alpha: 0.04)
-        text(eyebrow, CGRect(x: 49, y: 44, width: 340, height: 31), size: 22, bold: true, color: BookishTheme.wine)
-        text(title, CGRect(x: 49, y: 82, width: 340, height: detail.isEmpty ? 105 : 63), size: 36, serif: true)
+        // Messages draws the app icon over the image's top left corner, so the text starts below it.
+        // The RSVP and vote art reaches further left, so their titles are narrower.
+        text(eyebrow, CGRect(x: 49, y: 60, width: 340, height: 31), size: 22, bold: true, color: BookishTheme.wine)
+        text(title, CGRect(x: 49, y: 91, width: kind == .bookmarks ? 340 : 300, height: detail.isEmpty ? 96 : 62), size: 36, serif: true)
         if !detail.isEmpty { text(detail, CGRect(x: 49, y: 153, width: 320, height: 37), size: 22) }
         context.restoreGState()
         context.saveGState(); context.clip(to: CGRect(x: 0, y: 0, width: 600, height: 220))
