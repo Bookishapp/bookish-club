@@ -34,3 +34,11 @@
  .index-wait h1{font-size:30px}
  .index-wait button{padding-inline:12px}
 }
+
+/* 3. White club cards: the pink link color is for the wine background */
+#detail[data-community] .room-safety .text-button{color:var(--wine)}
+
+/* 4. The Tea before anybody posts, and Start a club under Your reading rooms */
+#detail[data-community] .tea-empty-first>.tea-starter{color:#fce4ef}
+#detail[data-community] .tea-empty-first>.eyebrow{color:#ffabc9}
+.my-clubs>.secondary{background:var(--card);color:var(--ink);margin:14px 12px 0 0}
