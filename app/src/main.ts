@@ -8,6 +8,7 @@ import './compositions.css';
 import './v3.css';
 import './finder.css';
 import './readable.css';
+import { clubCount } from './club-count.ts';
 import { drawAtlas, resetAtlas } from './atlas.ts';
 import { appAsset } from './paths.ts';
 import { calendarEvent } from './calendar.ts';
@@ -72,7 +73,7 @@ function near(){
  const clubs=matchingClubs();
  if(position&&!selectedCity)clubs.sort((a,b)=>miles(position!.lat,position!.lng,a.lat??90,a.lng??0)-miles(position!.lat,position!.lng,b.lat??90,b.lng??0));
  const total=clubs.length;
- const count=total+' '+(total===1?'club':'clubs');
+ const count=clubCount(clubs);
  const active=!!(clubQuery||selectedCity||listing!=='all');
  return `<section class="directory ${view==='map'?'exploring':''}">
  <header><button id="finder-back" aria-label="Back">${icon('back')}</button><img alt="Bookish" src="${appAsset('img/wordmark-320.webp')}"><button id="create-club">Start a club</button></header>
@@ -84,7 +85,7 @@ function near(){
  <label class="dir-query">${icon('search')}<input type="search" id="club-search" value="${esc(clubQuery)}" placeholder="Club, city, book, or genre" aria-label="Club, city, book, or genre"></label>
  <div class="dir-types">${[['all','All'],['on','On Bookish'],['calendar','Public calendars']].map(([k,label])=>`<button data-listing="${k}" aria-pressed="${listing===k}">${label}</button>`).join('')}</div>
  </div>
- <div class="dir-results"><strong>${count}</strong>${active?'<button id="clear-city">Clear</button>':''}${viewSwitch()}</div>
+ <div class="dir-results${total?' has-results':''}"><strong>${count}</strong><div class="dir-actions">${active?'<button id="clear-city">Clear</button>':''}${viewSwitch()}</div></div>
  ${view==='map'&&total?`<section class="atlas" aria-label="Explore clubs by city"><div id="atlas"></div>${isIOS&&cityGroups(clubs).length?'<button class="secondary" id="native-map">Open city map</button>':''}</section>`:''}
  </div>
  <div class="results-stack">

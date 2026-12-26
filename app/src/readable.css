@@ -16,3 +16,21 @@
 .taste-screen [data-book-picker] summary{display:inline-flex;align-items:center;min-height:44px;color:#ffabc9;font-size:14px;font-weight:800;text-decoration:underline;text-underline-offset:4px;list-style:none}
 .taste-screen [data-book-picker] summary::-webkit-details-marker{display:none}
 .taste-screen .search-hits{border-radius:var(--radius-small)}
+
+/* Manual entry appears directly on the same wine texture after an empty search. */
+.taste-screen [data-book-add],.taste-screen [data-book-error]{color:#fce4ef}
+.taste-screen [data-book-add]{border-color:currentColor}
+
+/* Reserve the failure message's lines while the same retry button is busy. */
+.taste-screen [data-book-status]:has([data-book-retry]){container-type:inline-size}
+.taste-screen [data-book-status]:has([data-book-retry])>div{min-height:2lh}
+@container (width < 18em){
+ .taste-screen [data-book-status]:has([data-book-retry])>div{min-height:3lh}
+}
+
+.index-wait{display:flex;flex-wrap:wrap;gap:8px}
+.index-wait :is(h1,p){flex-basis:100%}
+@media(max-width:365px){
+ .index-wait h1{font-size:30px}
+ .index-wait button{padding-inline:12px}
+}
