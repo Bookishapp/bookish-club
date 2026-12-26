@@ -52,6 +52,7 @@ export function createFixtureAPI({role='host',member=true,counts=[3,2]}={}){
   if(rpc==='bookish_set_club_city'){club.city=body.p_city;club.state=body.p_state;return null;}
   if(rpc==='bookish_set_visibility'){club.visibility=body.p_visibility;return null;}
   if(rpc==='bookish_rotate_invite')return 'READTOGETHER';
+  if(rpc==='bookish_finish_book'){if(body.p_book!==current?.id)throw Error('Wrong book');current=null;return null;}
   if(rpc==='bookish_set_current_book'){current={id:body.p_book,title:body.p_book==='yellowface'?'Yellowface':body.p_book,authors:[]};return null;}
   if(rpc==='bookish_content_action'){filters.push({kind:body.p_kind,id:body.p_id});return null;}
   if(rpc==='bookish_schedule_meeting'){meetings.push({id:ids.meeting,title:body.p_title,starts_at:body.p_starts,location:body.p_location,status:'scheduled'});return ids.meeting;}

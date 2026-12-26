@@ -1,3 +1,5 @@
+import { bookSwitch } from './book-switch.ts';
+import { clubError } from './club-errors.ts';
 import { AccountClient } from './account.ts';
 import { esc } from './domain.ts';
 import { art, icon, spot } from './design.ts';
@@ -19,9 +21,16 @@ const base='https://tkrsrnlasinmlftkcufi.supabase.co';
 let publicKey=import.meta.env.VITE_BOOKISH_PUBLISHABLE_KEY||import.meta.env.VITE_BOOKISH_ANON_KEY||'sb_publishable_F-QcIZM0MFy5ovyrn_rIVg_fwe-7mTd';
 const client=new AccountClient(async(path,body,token,method='POST')=>{
  const headers={...(token?{Authorization:`Bearer ${token}`} :{}),...(publicKey?{apikey:publicKey}:{})};
- const response=path.startsWith('/functions/v1/bookish-meeting-calendar?')?await requestText(base+path,headers):await requestJSON(base+path,{method,body,headers});
+ const response=await (path.startsWith('/functions/v1/bookish-meeting-calendar?')?requestText(base+path,headers):requestJSON(base+path,{method,body,headers})).catch(()=>{throw Error(clubError(0,null));});
  if(response.data?.public_key)publicKey=response.data.public_key;
- if(!response.ok||response.data?.ok===false)throw Object.assign(Error(response.status===429||response.data?.error==='rate_limited'?'A few too many tries. Let this settle, then request a fresh code.':path.includes('bookish-auth')&&body?.action==='start'&&response.status===503?'Email codes are not available right now. Try again soon.':path.includes('bookish-auth')?'We could not complete sign-in. Check your code and connection, then try again.':'We could not save that change. Check your connection and club access, then try again.'),{status:response.status});
+ if(!response.ok||response.data?.ok===false){
+  const auth=path.includes('bookish-auth');
+  const message=!auth?clubError(response.status,response.data?.message):
+   response.status===429||response.data?.error==='rate_limited'?'A few too many tries. Let this settle, then request a fresh code.':
+   body?.action==='start'&&response.status===503?'Email codes are not available right now. Try again soon.':
+   'We could not complete sign-in. Check your code and connection, then try again.';
+  throw Object.assign(Error(message),{status:response.status});
+ }
  return response.data;
 },()=>Date.now(),clearSelectedBooks);
 type Page='auth'|'terms'|'create'|'invite'|'home'|'settings'|'delete'|'report'|'pending'|'approved'|'started'|'winner'|'meeting'|'profile'|'blocked'|'composer'|'thread'|'log'|'notifications'|'card'|'message'|'menu'|'privacy'|'rating'|'shelf'|'recommendations'|'widgets';
@@ -70,6 +79,106 @@ async function persistClubBooks(ids:string[]):Promise<string[]>{
  }
  return saved;
 }
+let activeSwitch:ReturnType<typeof bookSwitch>|null=null;
+async function checkSwitchHome(club:string,sheet:ReturnType<typeof bookSwitch>,inScope:()=>boolean):Promise<Home|null>{
+ while(inScope()){
+  try{
+   const snapshot:Home=await client.rpc('bookish_club_home',{p_club:club});
+   if(snapshot?.club?.id===club&&(snapshot.current_book===null||snapshot.current_book?.id))return snapshot;
+  }catch{
+   // A missing or incomplete home cannot tell us which write is safe.
+  }
+  if(!inScope())return null;
+  if(!await sheet.ask('We couldn’t confirm the change.',
+   'Check your connection. We’ll check the club before trying again.','Check again','Close')){
+   toast('Change unconfirmed. Reopen the club to check the current book.');
+   return null;
+  }
+ }
+ return null;
+}
+async function setClubBook(id:string){
+ const selected=findBook(id);
+ if(!home||!isHost()||!selected)throw Error('Choose a book again.');
+ const scope=privateScope(), club=home.club.id, current=home.current_book;
+ const normalize=(value:string)=>value.trim().replace(/\s+/g,' ').toLowerCase();
+ const same=current&&(current.id===id||current.ol_work_id===id||
+  (id.startsWith('manual-')&&normalize(current.title)===normalize(selected.t)&&
+   normalize(current.authors?.join(', ')||'')===normalize(selected.a)));
+ const sheet=current&&!same?bookSwitch(current.title,selected.t):null;
+ activeSwitch=sheet;
+ const rememberCurrent=(book:any)=>{
+  home!.current_book=book;
+  const row=clubs.find(c=>c.id===club);
+  if(row)row.current_book=book;
+  clearFeatures();
+ };
+ try{
+  if(sheet&&!await sheet.ask())return false;
+  if(!scopeMatches(scope))return false;
+  const [book]=same?[current.id]:await persistClubBooks([id]);
+  if(!book||typeof book!=='string')throw Error('Choose a book again.');
+  if(!scopeMatches(scope))return false;
+  const changing=sheet&&book!==current.id;
+  let finishing=!!changing;
+  while(scopeMatches(scope)){
+   try{
+    if(finishing){
+     await client.rpc('bookish_finish_book',{p_club:club,p_book:current.id});
+     if(!scopeMatches(scope))return false;
+     rememberCurrent(null);
+     finishing=false;
+    }
+    await client.rpc('bookish_set_current_book',{p_club:club,p_book:book});
+    break;
+   }catch(error){
+    if(!changing)throw error;
+    const {status,message}=error as Error & {status?:number};
+    let reason=message;
+    // A lost response can follow a committed write. Never replay it blindly.
+    if(!status||status===408||status>=500){
+     const snapshot=await checkSwitchHome(club,sheet,()=>scopeMatches(scope));
+     if(!client.user){community.recoverAuth();return false;}
+     if(!snapshot||!scopeMatches(scope))return false;
+     rememberCurrent(snapshot.current_book);
+     const actual=snapshot.current_book?.id;
+     if(actual===book)break;
+     if(actual&&actual!==current.id)throw Error('The club has a different book now. Reopen the club to see it.');
+     finishing=!!actual;
+     reason=finishing?`${current.title} is still the current book.`:'The club has no current book.';
+    }else if(finishing)throw error;
+    if(!client.user){
+     await sheet.ask('Sign in again to check your club.','Check the current book before trying again.','Sign in again','Close');
+     community.recoverAuth();
+     return false;
+    }
+    if(!scopeMatches(scope))return false;
+    const retry=finishing
+     ?await sheet.ask(`Finish ${current.title} and start ${selected.t}?`,reason,'Try finishing again')
+     :await sheet.ask(`${current.title} is finished. We couldn’t start ${selected.t}.`,reason,'Try starting again','Close');
+    if(!retry){
+     if(!scopeMatches(scope)||finishing)return false;
+     try{await openHome(club);}catch{toast('Refresh your club to check the current book.');}
+     if(!client.user)community.recoverAuth();
+     else if(home?.club.id===club){tabHome='home';redraw();show();}
+     return false;
+    }
+   }
+  }
+  if(!scopeMatches(scope))return false;
+  if(!same)rememberCurrent({id:book,title:selected.t,authors:[selected.a],pages:selected.p,cover_id:selected.c});
+ }finally{
+  sheet?.close();
+  activeSwitch=null;
+ }
+ try{await openHome(club);}
+ catch{
+  if(!client.user){community.recoverAuth();return false;}
+  featureError='Your book was saved. Reopen the club to refresh everyone’s pages.';
+ }
+ if(home?.club.id===club&&client.user){page='home';tabHome='home';redraw();show();}
+ return true;
+}
 export const community={
  handles(b:HTMLElement){return featureHandles(b)||['sign-in','community-close','change-email','use-password','use-email','create-club','redeem-invite','account-settings','delete-account','reload-account','sign-out','rotate-invite','share-invite','back-club-home','moment-continue','moment-share','browse-clubs','new-meeting','edit-profile','blocked-members','back-settings','calendar-prev','calendar-next','club-switcher','meeting-calendar'].includes(b.id)||!!(b.dataset.home||b.dataset.roomTab||b.dataset.decide||b.dataset.ballot||b.dataset.closeVote||b.dataset.winner||b.dataset.content||b.dataset.calendarDate||b.dataset.meetingTime||b.dataset.meetingCalendar);},
  init(render:()=>void,notify:(s:string)=>void){redraw=render;toast=notify;const message=/^#message=(take|vote|meeting)\/([0-9a-f-]{36})$/i.exec(location.hash);if(message&&uuid.test(message[2])){pendingMessage={kind:message[1] as 'take'|'vote'|'meeting',id:message[2]};history.replaceState(null,'',location.pathname+location.search);afterAuth='message';page='auth';codeSent=false;}const match=/^#invite=([A-Z0-9]{6,12})$/i.exec(location.hash);if(match){inviteInput=match[1].toUpperCase();history.replaceState(null,'',location.pathname+location.search);afterAuth='invite';page='auth';}},
@@ -77,6 +186,7 @@ export const community={
  dismiss(){page=null;pendingRef='';afterAuth=null;authResume=null;drafts={};},
  openInvite(code:string){pendingRef='';authResume=null;drafts={};inviteInput=code;afterAuth='invite';page=client.user?'invite':'auth';codeSent=false;usePassword=false;},
  back(){
+  if(activeSwitch){activeSwitch.cancel();return true;}
   if(!page)return false;
   if(home&&page!=='home'){page='home';show();}
   else if(page==='home'&&tabHome!=='home'){tabHome='home';show();}
@@ -115,6 +225,7 @@ export const community={
  if(id==='reload-account'){await reload();const approved=clubs.find(c=>pendingClubs.includes(c.id));if(approved){pendingClubs=pendingClubs.filter(id=>id!==approved.id);persistPending();await openHome(approved.id);presentMoment('approved');}else if(page==='pending'){page=null;notice='';document.querySelector<HTMLDialogElement>('#detail')?.close();}redraw();toast('Your reading room is up to date.');return true;}
  if(id==='sign-out'){const signingOut=client.signOut();reset();redraw();await signingOut;toast('You’re signed out. Your device bookshelf is still here.');return true;}
  if(b.dataset.home){await openHome(b.dataset.home);return true;}
+ if(b.dataset.roomTab==='manage'&&!isHost())return true;
  if(b.dataset.roomTab){page='home';if(conversationBook){conversationBook=null;await loadTea();}tabHome=b.dataset.roomTab as typeof tabHome;if(tabHome==='meet')await loadMeetings();if(tabHome==='votes')await loadRecommendations();if(tabHome==='manage')await loadReports();show();return true;}
  if(id==='rotate-invite'){invite=await client.rpc('bookish_rotate_invite',{p_club:home!.club.id});show();return true;}
  if(id==='share-invite'){await shareClub(home!.club.name,`https://meetbookish.com/app/#invite=${encodeURIComponent(invite)}`);return true;}
@@ -145,13 +256,13 @@ export const community={
   if(f.id==='account-report'){if(report!.kind==='club'&&!/^[0-9a-f-]{36}$/i.test(report!.id)){const detail=await client.rpc('bookish_club_detail',{p_ref:report!.id});if(!detail?.club_id)throw Error('This listing is unavailable. Refresh the directory and try again.');report!.id=detail.club_id;}await client.rpc('bookish_content_action',{p_kind:report!.kind,p_id:report!.id,p_action:get('action'),p_reason:get('action')==='report'?requiredReason(get('reason')):null});await reload();const was=report!.kind;page=null;home=null;redraw();toast(was==='member'?'This reader is hidden from your reading room.':'Thank you. This content is hidden from your reading room.');}
   if(f.id==='room-privacy'){await client.rpc('bookish_set_visibility',{p_club:home!.club.id,p_visibility:get('visibility')});home!.club.visibility=get('visibility');show();toast('Club privacy saved.');}
   if(f.id==='room-rating'){await saveBookRating((name,args)=>client.rpc(name,args),home!.club.id,ratingBook.id,{hearts:Number(get('hearts')),take:get('take'),anonymous:get('anonymous')==='true'});delete drafts[draftKey(f.id)];await loadLibrary();page='shelf';show();toast('Your rating is on the shelf.');}
-  if(f.id==='room-book'){const [book]=await persistClubBooks([get('book')]);await client.rpc('bookish_set_current_book',{p_club:home!.club.id,p_book:book});await openHome(home!.club.id);tabHome='home';show();}
+  if(f.id==='room-book'&&!await setClubBook(get('book')))return true;
   if(f.id==='room-meeting'){await client.rpc(editingMeeting?'bookish_edit_meeting':'bookish_schedule_meeting',{...(editingMeeting?{p_meeting:editingMeeting.id,p_cancel:false}:{p_club:home!.club.id}),p_starts:new Date(get('starts')).toISOString(),p_title:get('title'),p_location:get('location'),p_stop:get('stop')===''?null:Number(get('stop'))});await openHome(home!.club.id);tabHome='meet';await loadMeetings();show();}
   if(f.id==='room-vote'){const books=values.getAll('books').map(String);if(books.length<2||books.length>4)throw Error('Choose two to four books for the table.');await client.rpc('bookish_open_vote',{p_club:home!.club.id,p_closes:new Date(get('closes')).toISOString(),p_books:await persistClubBooks(books),p_chat:false});await openHome(home!.club.id);tabHome='votes';show();}
   if(f.id==='room-city'){await client.rpc('bookish_set_club_city',{p_club:home!.club.id,p_city:get('city'),p_state:get('state').toUpperCase()});await openHome(home!.club.id);tabHome='manage';show();}
   if(f.id==='room-visibility'){await client.rpc('bookish_set_visibility',{p_club:home!.club.id,p_visibility:get('visibility')});await openHome(home!.club.id);tabHome='manage';show();}
  delete drafts[draftKey(f.id)];
- }catch(e){out.textContent=(e as Error).message;if(!client.user)community.recoverAuth();}finally{busy=false;button.disabled=false;}
+ }catch(e){out.textContent=(e as Error).message;if(!client.user)community.recoverAuth();}finally{busy=false;button.disabled=false;if(f.id==='room-book'&&button.isConnected)button.focus();}
  return true;
  }
 };
@@ -236,7 +347,7 @@ function renderHome(){
  return (tabHome==='members'?'':`${empty?'':`<div class="room-tabs ${tabHome==='tea'?'tea-sections':''}" role="group" aria-label="Club sections">${(['tea','home','meet','votes']).map(t=>`<button data-room-tab="${t}" aria-pressed="${tabHome===t}">${t==='manage'?'Host desk':t==='tea'?'The Tea':t==='home'?'Book':t==='votes'?'Vote':t[0].toUpperCase()+t.slice(1)}</button>`).join('')}</div>`}`)+(
 
  tabHome==='members'?`<section class="room-members">${isHost()?renderRequests():''}<h2>${home!.members.length} ${home!.members.length===1?'member':'members'}</h2><ul class="member-list community-card">${home!.members.map((m,i)=>`<li>${avatar(m.display_name,i)}<div class="member-info"><strong>${safeName(m.display_name)}${m.user_id===client.user!.id?' (you)':''}</strong><p class="small">${esc(m.role==='member'?'Joined in '+new Date(m.joined_at).toLocaleDateString([],{month:'long',timeZone:'UTC'}):titleCase(m.role))}</p></div>${m.user_id!==client.user!.id?controls('member',m.user_id,m.display_name):'<span class="member-you">You</span>'}</li>`).join('')}</ul>${art('wave','members-art')}</section>`:
- tabHome==='tea'&&home!.current_book?(takes.length||teaError?readingStrip(reading,upcomingMeetings()[0]):'')+teaView(home!.current_book,takes,teaError,teaMore,teaFilter):tabHome==='votes'?renderVotes():tabHome==='manage'?renderManage():tabHome==='meet'?renderMeetings():home!.current_book?readingView(home!.current_book,reading,readingError,client.user!.id)+`<div class="book-library-links"><button id="rate-book">Rate the book</button><button id="our-shelf">Our shelf</button></div>`+`<section class="community-card room-safety"><h2>Keep the table kind</h2><p>Respect each reader, and keep meeting details private.</p>${controls('club',c.id,c.name)}</section>`:`<section class="empty-club-home"><div class="empty-club-art">${art('tea','')}</div><h2>A fresh chapter awaits.</h2><p>${isHost()?'Your people have a place. Choose your first book, start a vote, or set a date to gather.':'Your reading room is ready. The host will share your first book and club night here.'}</p>${isHost()?'<button class="primary" data-room-tab="manage">Choose our first book</button>':'<button class="primary" data-room-tab="members">Meet the readers</button>'}</section>`);
+ tabHome==='tea'&&home!.current_book?(takes.length||teaError?readingStrip(reading,upcomingMeetings()[0]):'')+teaView(home!.current_book,takes,teaError,teaMore,teaFilter):tabHome==='votes'?renderVotes():tabHome==='manage'&&isHost()?renderManage():tabHome==='meet'?renderMeetings():home!.current_book?readingView(home!.current_book,reading,readingError,client.user!.id)+`<div class="book-library-links"><button id="rate-book">Rate the book</button><button id="our-shelf">Our shelf</button></div>`+`<section class="community-card room-safety"><h2>Keep the table kind</h2><p>Respect each reader, and keep meeting details private.</p>${controls('club',c.id,c.name)}</section>`:`<section class="empty-club-home"><div class="empty-club-art">${art('tea','')}</div><h2>A fresh chapter awaits.</h2><p>${isHost()?'Your people have a place. Choose your first book, start a vote, or set a date to gather.':'Your reading room is ready. The host will share your first book and club night here.'}</p>${isHost()?'<button class="primary" data-room-tab="manage">Choose our first book</button>':'<button class="primary" data-room-tab="members">Meet the readers</button>'}</section>`);
 }
 function upcomingMeetings(){return (home?.meetings||[]).filter(m=>m.status!=='cancelled'&&new Date(m.starts_at).getTime()>=Date.now()).sort((a,b)=>new Date(a.starts_at).getTime()-new Date(b.starts_at).getTime());}
 function meetingRoomArt(day:number){
@@ -257,7 +368,7 @@ function renderMoment(){
 function renderVotes(){return `<section class="room-votes"><header class="community-hero vote-hero">${art('cheer','community-hero-art')}<div><h2>What’s next, friends?</h2></div></header><p class="small vote-privacy">Choose one book. Votes are anonymous.</p>${home!.votes.map(v=>{const tally=votes[v.id];return `<article class="vote-card ${v.status==='open'?'':'vote-closed'}"><p class="eyebrow">${v.status==='open'?'Closes':'Closed'} ${esc(new Date(v.closes_at).toLocaleDateString([],{weekday:'long',hour:'numeric',minute:'2-digit'}))}</p>${tally?.options.map(o=>`<div class="vote-option community-card ${tally.myOptionId===o.optionId?'my-vote':''}">${bookCover(o.bookId,bookTitle(o.bookId))}<div class="vote-option-info"><h3>${esc(bookTitle(o.bookId))}</h3><p class="vote-author">${esc(findBook(o.bookId)?.a||classicBooks[o.bookId]?.author||'')}</p>${recommendations.find(r=>r.book.id===o.bookId)?`<p class="vote-reason">${icon('spark')} Because you loved ${esc(recommendations.find(r=>r.book.id===o.bookId).becauseBook.title)}</p><p class="vote-evidence">★ Clubs like yours gave it ${recommendations.find(r=>r.book.id===o.bookId).meanHearts.toFixed(1)}</p>`:''}<p class="vote-tally"><strong>${o.count}</strong> ${o.count===1?'vote':'votes'}${tally.myOptionId===o.optionId?' · Your choice':''}</p>${v.status==='open'?`<button class="secondary" data-vote="${v.id}" data-ballot="${o.optionId}" aria-label="Choose ${esc(bookTitle(o.bookId))}" aria-pressed="${tally.myOptionId===o.optionId}">${tally.myOptionId===o.optionId?icon('check'):'Choose this book'}</button>`:''}</div></div>`).join('')||'<p>Vote totals are unavailable. Reopen your club to try again.</p>'}<div class="vote-more"><span class="vote-nomination">Your host adds books before voting opens.</span><button id="up-next" class="text-button">More in up next for you ${icon('chev')}</button></div><button class="primary vote-send" data-card-kind="vote" data-card-id="${esc(v.id)}">${icon('share')} ${v.status==='open'?'Vote, then share to the chat':'Share our next read'}</button>${isHost()&&v.status==='open'?`<details class="vote-host-tools"><summary class="text-button">Hosting and safety</summary><p class="small">${tally?.total||0} votes cast. Only the totals are shared.</p><button class="text-button" data-close-vote="${v.id}">Close vote and set winning book</button><details><summary class="tie-summary">Choose a leading book to settle a tie</summary><p class="small">Only a book with the most votes can win.</p>${tally?.options.filter(o=>o.count===Math.max(...tally.options.map(o=>o.count))).map(o=>`<button class="secondary" data-vote="${v.id}" data-winner="${o.optionId}">Read ${esc(bookTitle(o.bookId))}</button>`).join('')}</details>${controls('vote',v.id,'Book vote')}</details>`:`<div class="vote-host-tools">${controls('vote',v.id,'Book vote')}</div>`}</article>`;}).join('')||`<div class="community-card empty-room">${art('peek','empty-room-art')}<p>Your next great debate starts here. The host can open a vote with two to four books.</p></div>`}</section>${isHost()&&!home!.votes.some(v=>v.status==='open')?`<section class="community-card"><h2>Put it to the table</h2>${form('room-vote',pickBooks('books',true)+label('Voting closes','closes','','type="datetime-local" required')+submit('Open an anonymous vote'))}</section>`:''}`;}
 
 function renderRequests(){return requests.length?`<div class="join-queue community-card"><div class="section-title"><h2>${requests.length} ${requests.length===1?'reader wants':'readers want'} to join</h2><span class="host-badge">Host</span></div>${requests.map(r=>`<article class="request-card"><div class="request-reader">${avatar(r.first_name)}<div><h3>${safeName(r.first_name)}</h3><p>${esc(r.note||'Ready for a new chapter.')}</p></div></div><div class="button-row"><button class="secondary" data-decide="${r.id}" data-approve="false">Not now</button><button class="primary" data-decide="${r.id}" data-approve="true">Say yes</button></div>${controls('request',r.id,r.first_name)}</article>`).join('')}</div>`:'';}
-function renderManage(){return `${renderReports()}<section><h2>New readers at the door</h2>${renderRequests()||'<div class="community-card"><p>All caught up. New requests will appear here.</p></div>'}</section><section class="invite-panel"> <h2>Invite a friend</h2><p>Make room for your people. Anyone with your code can join this club.</p><div class="invite-ticket"><span class="community-label">Club code</span>${invite?`<p id="invite-code" class="invite-code">${esc(invite)}</p><p class="small">Twenty uses · Seven days</p>`:`<p class="invite-code invite-code-placeholder">A chair for a friend</p><p class="small">Create a fresh code to invite your readers.</p>`}</div>${invite?`<button id="share-invite" class="primary">${icon('share')} Share invitation</button>`:''}<button id="rotate-invite" class="${invite?'text-button':'primary'}">${invite?'Replace invite code':'Create invite code'}</button></section><section class="community-card"><div class="section-title">${spot('books',34)}<h2>Choose our book</h2></div>${form('room-book',pickBooks('book')+submit('Set current book'))}</section><section class="schedule-panel"><div class="section-title">${spot('calendar',34)}<h2>Make a date of it</h2></div><p>Choose the date, time, and place for your next club night.</p><button id="new-meeting" class="primary">New meeting</button></section><section class="community-card"><h2>Club city</h2><details><summary class="tie-summary">Correct our city</summary><p class="small">Choose a city shown in Near me to publish in discovery. This changes the city center only. Meeting places stay private.</p>${form('room-city',label('City','city',home!.club.city,'required maxlength="80"')+label('State abbreviation','state',home!.club.state,'required pattern="[A-Za-z]{2}" maxlength="2"')+submit('Save club city'))}</details></section><section class="community-card"><h2>Club visibility</h2>${form('room-visibility',visibility(home!.club.visibility)+submit('Save visibility'))}</section>`;}
+function renderManage(){return `${renderReports()}<section><h2>New readers at the door</h2>${renderRequests()||'<div class="community-card"><p>All caught up. New requests will appear here.</p></div>'}</section><section class="invite-panel"> <h2>Invite a friend</h2><p>Make room for your people. Anyone with your code can join this club.</p><div class="invite-ticket"><span class="community-label">Club code</span>${invite?`<p id="invite-code" class="invite-code">${esc(invite)}</p><p class="small">Twenty uses · Seven days</p>`:`<p class="invite-code invite-code-placeholder">A chair for a friend</p><p class="small">Create a fresh code to invite your readers.</p>`}</div>${invite?`<button id="share-invite" class="primary">${icon('share')} Share invitation</button>`:''}<button id="rotate-invite" class="${invite?'text-button':'primary'}">${invite?'Replace invite code':'Create invite code'}</button></section><section class="community-card"><div class="section-title">${spot('books',34)}<h2>Choose our book</h2></div>${form('room-book',pickBooks('book',false,String(drafts[draftKey('room-book')]?.book||''))+submit('Set current book'))}</section><section class="schedule-panel"><div class="section-title">${spot('calendar',34)}<h2>Make a date of it</h2></div><p>Choose the date, time, and place for your next club night.</p><button id="new-meeting" class="primary">New meeting</button></section><section class="community-card"><h2>Club city</h2><details><summary class="tie-summary">Correct our city</summary><p class="small">Choose a city shown in Near me to publish in discovery. This changes the city center only. Meeting places stay private.</p>${form('room-city',label('City','city',home!.club.city,'required maxlength="80"')+label('State abbreviation','state',home!.club.state,'required pattern="[A-Za-z]{2}" maxlength="2"')+submit('Save club city'))}</details></section><section class="community-card"><h2>Club visibility</h2>${form('room-visibility',visibility(home!.club.visibility)+submit('Save visibility'))}</section>`;}
 
 let privateGeneration=0;
 const privateScope=()=>({generation:privateGeneration,user:client.user?.id,club:home?.club.id});

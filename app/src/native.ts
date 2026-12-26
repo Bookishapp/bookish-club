@@ -46,9 +46,13 @@ export async function remoteJSON(url:string, body?:unknown) {
 
 export async function requestJSON(url:string,options:{method:string;body?:unknown;headers:Record<string,string>}) {
  const headers={'Content-Type':'application/json','Accept':'application/json',...options.headers};
- if(isNative){const r=await CapacitorHttp.request({url,method:options.method,headers,...(options.body===undefined?{}:{data:options.body}),responseType:'json',connectTimeout:12000,readTimeout:15000});return {ok:r.status>=200&&r.status<300,status:r.status,data:r.data};}
+ const decode=(data:unknown)=>{
+  if(typeof data!=='string'||!data)return data||null;
+  try{return JSON.parse(data);}catch{return null;}
+ };
+ if(isNative){const r=await CapacitorHttp.request({url,method:options.method,headers,...(options.body===undefined?{}:{data:options.body}),responseType:'json',connectTimeout:12000,readTimeout:15000});return {ok:r.status>=200&&r.status<300,status:r.status,data:r.status>=200&&r.status<300?r.data:decode(r.data)};}
  const r=await fetch(url,{method:options.method,headers,cache:'no-store',...(options.body===undefined?{}:{body:JSON.stringify(options.body)}),signal:AbortSignal.timeout(15000)});
- const raw=await r.text();return {ok:r.ok,status:r.status,data:raw?JSON.parse(raw):null};
+ const raw=await r.text();return {ok:r.ok,status:r.status,data:r.ok&&raw?JSON.parse(raw):decode(raw)};
 }
 
 export const MessageCards=registerPlugin<{share(o:{card:Record<string,unknown>}):Promise<void>;saveCalendar(o:{content:string;fileName:string}):Promise<void>;updateWidgets(o:{snapshot:Record<string,unknown>}):Promise<void>;clearWidgets():Promise<void>}>('BookishMessages');
