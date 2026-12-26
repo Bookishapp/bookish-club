@@ -1,0 +1,18 @@
+/* Bookish, Kres Studio, December 26, 2026. Load after every other stylesheet.
+   These screens sit on the wine background but still used the white-page colors. */
+
+/* 1. Read next, the taste quiz, Nothing saved yet, and no connection: colors only, nothing moves */
+.read-heading .eyebrow,.taste-screen .eyebrow{color:#ffabc9}
+.read-heading .text-button,.book-shelf .text-button,.taste-top .text-button{color:#ffabc9}
+.taste-screen>p:not(.eyebrow),.taste-screen .field-label,.full-empty p:not(.eyebrow),.index-wait p{color:#fce4ef}
+.book-shelf .shelf-title{color:#fffdff}
+.book-shelf p,.book-shelf~.small,.book-shelf~.small a{color:#fce4ef}
+.recommendation-hero h2{color:var(--ink)}
+
+/* 2. Book search on the taste quiz: a little room, and links that look like links */
+.taste-top .text-button{display:inline-flex;align-items:center;gap:4px}
+.taste-screen [data-book-picker] label>input,.taste-screen [data-book-picker] label>select{margin-top:8px}
+.taste-screen [data-book-results]:not(:empty){margin-top:14px;font-size:15px;line-height:1.4}
+.taste-screen [data-book-picker] summary{display:inline-flex;align-items:center;min-height:44px;color:#ffabc9;font-size:14px;font-weight:800;text-decoration:underline;text-underline-offset:4px;list-style:none}
+.taste-screen [data-book-picker] summary::-webkit-details-marker{display:none}
+.taste-screen .search-hits{border-radius:var(--radius-small)}

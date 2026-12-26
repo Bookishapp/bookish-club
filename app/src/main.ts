@@ -7,6 +7,7 @@ import { community } from './community.ts';
 import './compositions.css';
 import './v3.css';
 import './finder.css';
+import './readable.css';
 import { drawAtlas, resetAtlas } from './atlas.ts';
 import { appAsset } from './paths.ts';
 import { calendarEvent } from './calendar.ts';
