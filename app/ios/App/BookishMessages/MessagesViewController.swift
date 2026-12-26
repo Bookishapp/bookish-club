@@ -206,7 +206,7 @@ final class MessagesViewController: MSMessagesAppViewController, UITextFieldDele
         if let draft = pending {
             render()
             setStatus(draft.message.url == message.url
-                      ? "Ready in Messages. Tap Send, or remove the draft to keep editing."
+                      ? draftStatus(for: presentationStyle)
                       : "Send or remove your current draft in Messages before opening another card.")
             return
         }
@@ -355,18 +355,21 @@ final class MessagesViewController: MSMessagesAppViewController, UITextFieldDele
         statusLabel.textColor = BookishTheme.card
         statusLabel.text = invalidSelection ? "Start a new card to continue." : pending == nil
             ? (state.kind == .vote ? "Choose two or three poll options. Cast votes privately in Bookish." : "Sample club details. Add your response, then tap Send in Messages.")
-            : draftStatus
+            : draftStatus(for: presentationStyle)
     }
 
-    private var draftStatus: String {
-        presentationStyle == .expanded
+    private func draftStatus(for style: MSMessagesAppPresentationStyle) -> String {
+        style == .expanded
             ? "Ready in Messages. Pull this panel down, then tap Send."
             : "Ready in Messages. Tap Send to share, or remove the draft to keep editing."
     }
 
     override func didTransition(to presentationStyle: MSMessagesAppPresentationStyle) {
         super.didTransition(to: presentationStyle)
-        if isViewLoaded, pending != nil, serverResource == nil { statusLabel.text = draftStatus }
+        guard isViewLoaded, pending != nil, serverResource == nil else { return }
+        // Replace only the draft line, never a warning.
+        let draftLines = [draftStatus(for: .expanded), draftStatus(for: .compact)]
+        if draftLines.contains(statusLabel.text ?? "") { setStatus(draftStatus(for: presentationStyle)) }
     }
 
     @objc private func openVoting() {
@@ -406,8 +409,9 @@ final class MessagesViewController: MSMessagesAppViewController, UITextFieldDele
                     } else {
                         UserDefaults.standard.set(name.isEmpty ? "Reader" : name, forKey: "BookishMessagesDisplayName")
                         // Expanded, the panel covers the Send button in Messages.
+                        // The words change to match in didTransition, once it has collapsed.
+                        self.setStatus(self.draftStatus(for: self.presentationStyle))
                         if self.presentationStyle == .expanded { self.requestPresentationStyle(.compact) }
-                        self.setStatus("Ready in Messages. Tap Send to share your card.")
                     }
                 }
             }

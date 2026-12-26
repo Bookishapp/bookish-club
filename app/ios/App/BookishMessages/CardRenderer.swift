@@ -96,6 +96,7 @@ enum CardRenderer {
         let p = NSMutableParagraphStyle();p.lineBreakMode = .byWordWrapping;p.alignment = center ? .center : .left
         var font = BookishTheme.font(serif ? .title : bold ? .button : .body, scalable:false).withSize(size)
         while font.pointSize > 16 && (value as NSString).boundingRect(with: CGSize(width:rect.width,height:.greatestFiniteMagnitude),options:[.usesLineFragmentOrigin,.usesFontLeading],attributes:[.font:font,.paragraphStyle:p],context:nil).height > rect.height { font=font.withSize(font.pointSize-1) }
-        (value as NSString).draw(in:rect,withAttributes:[.font:font,.foregroundColor:color,.paragraphStyle:p])
+        // A title too long even at the smallest size ends in an ellipsis.
+        (value as NSString).draw(with:rect,options:[.usesLineFragmentOrigin,.usesFontLeading,.truncatesLastVisibleLine],attributes:[.font:font,.foregroundColor:color,.paragraphStyle:p],context:nil)
     }
 }
