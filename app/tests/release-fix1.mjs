@@ -61,3 +61,20 @@ for(const url of ['bookish://message/meeting/40000000-0000-4000-8000-00000000000
  const x=await launch();t.after(()=>x.dom.window.close());x.failReload();
  await assert.doesNotReject(x.ui.openMessage(url));assert.ok(x.notices.some(s=>/could not open/i.test(s)),'A reader-facing retry message explains the failed link');
 });
+
+const settle=()=>new Promise(resolve=>setTimeout(resolve,20));
+test('The Messages vote link opens the Vote tab',async t=>{
+ const x=await launch('ios');t.after(()=>x.dom.window.close());
+ await x.ui.openMessage('bookish://widget/vote');await settle();
+ assert.equal(x.el('[data-room-tab=votes]').getAttribute('aria-pressed'),'true');
+});
+test('A real card wins over an abandoned Messages panel link',async t=>{
+ const x=await launch('ios');t.after(()=>x.dom.window.close());
+ const press=id=>x.ui.click(Object.assign(x.w.document.createElement('button'),{id}));
+ await press('sign-out');await settle();
+ await x.ui.openMessage('bookish://widget/meeting');x.el('#account-email');await press('community-close');
+ await x.ui.openMessage('bookish://message/vote/50000000-0000-4000-8000-000000000001');
+ x.put('[name=email]','reader@example.test');await x.submit('#account-email');x.put('[name=token]','0123');await x.submit('#account-code');
+ await x.click('[data-message-club]');await settle();
+ assert.equal(x.el('[data-room-tab=votes]').getAttribute('aria-pressed'),'true');
+});

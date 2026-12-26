@@ -7,6 +7,7 @@ final class MessagesViewController: MSMessagesAppViewController {
     private var kind: CardKind = .rsvp
     private var invalidSelection = false
     private var showingStickers = false
+    private var openedOldCard = false
     private var serverResource: MessageResource?
     private let serverPanel = UIStackView()
     private var previewRows: [UIView] = []
@@ -85,7 +86,7 @@ final class MessagesViewController: MSMessagesAppViewController {
 
         addChild(stickerPicker)
         content.addArrangedSubview(stickerPicker.view)
-        size(stickerPicker.view.heightAnchor.constraint(greaterThanOrEqualToConstant: 360))
+        stickerPicker.view.heightAnchor.constraint(greaterThanOrEqualToConstant: 360).isActive = true
         let stickerHeight = stickerPicker.view.heightAnchor.constraint(equalTo: scroll.frameLayoutGuide.heightAnchor, constant: -100)
         stickerHeight.priority = .defaultHigh; stickerHeight.isActive = true
         stickerPicker.didMove(toParent: self)
@@ -97,14 +98,14 @@ final class MessagesViewController: MSMessagesAppViewController {
         loadViewIfNeeded()
         if let message = conversation.selectedMessage {
             select(message, openServer: serverResource?.url != message.url)
-        } else { serverResource = nil; invalidSelection = false; render() }
+        } else { serverResource = nil; invalidSelection = false; openedOldCard = false; render() }
     }
 
     override func didSelect(_ message: MSMessage, conversation: MSConversation) { select(message) }
 
     private func select(_ message: MSMessage, openServer: Bool = true) {
         loadViewIfNeeded()
-        serverResource = nil; showingStickers = false; invalidSelection = false
+        serverResource = nil; showingStickers = false; invalidSelection = false; openedOldCard = false
         // Club cards are never revealed inline.
         if let url = message.url, let resource = try? MessageResource.decode(url: url) {
             serverResource = resource; render()
@@ -112,7 +113,7 @@ final class MessagesViewController: MSMessagesAppViewController {
             return
         }
         // Cards sent from this panel by earlier versions carry sample details, so they open as a preview.
-        if let url = message.url, let decoded = try? MessageState.decode(url: url) { kind = decoded.kind }
+        if let url = message.url, let decoded = try? MessageState.decode(url: url) { kind = decoded.kind; openedOldCard = true }
         else { invalidSelection = true }
         render()
     }
@@ -128,7 +129,7 @@ final class MessagesViewController: MSMessagesAppViewController {
 
     @objc private func openOwnClub() {
         let tab: String
-        switch kind { case .rsvp: tab = "meeting"; case .vote: tab = "read"; case .bookmarks: tab = "log" }
+        switch kind { case .rsvp: tab = "meeting"; case .vote: tab = "vote"; case .bookmarks: tab = "log" }
         extensionContext?.open(URL(string: "bookish://widget/\(tab)")!) { [weak self] opened in
             guard !opened else { return }
             DispatchQueue.main.async { self?.setStatus("Open Bookish from your Home Screen, then pick your club.") }
@@ -136,7 +137,7 @@ final class MessagesViewController: MSMessagesAppViewController {
     }
 
     private func choose(_ card: CardKind?) {
-        serverResource = nil; invalidSelection = false
+        serverResource = nil; invalidSelection = false; openedOldCard = false
         showingStickers = card == nil
         if let card = card { kind = card }
         render()
@@ -145,11 +146,14 @@ final class MessagesViewController: MSMessagesAppViewController {
     private func render() {
         guard isViewLoaded else { return }
         serverPanel.isHidden = serverResource == nil
-        stickerPicker.view.isHidden = !showingStickers
+        serverPanel.spacing = serverPanel.isHidden ? 0 : 18
+        // Taken out rather than hidden, because its own layout can't shrink to nothing.
+        if showingStickers { content.addArrangedSubview(stickerPicker.view) } else { stickerPicker.view.removeFromSuperview() }
         let showsPreview = serverResource == nil && !showingStickers
         previewRows.forEach { $0.isHidden = !showsPreview }
         preview.isHidden = !showsPreview || invalidSelection
-        noteLabel.text = invalidSelection ? "This card can't be opened by this version of Bookish." : "Just an example"
+        noteLabel.text = invalidSelection ? "This card can't be opened by this version of Bookish." 
+            : openedOldCard ? "This was an example card. Replies aren't saved in Bookish." : "Just an example"
         if !preview.isHidden {
             preview.image = CardRenderer.image(for: MessageState.sample(kind: kind))
             preview.accessibilityLabel = "Example \(BookishTheme.title(for: kind)) card"
