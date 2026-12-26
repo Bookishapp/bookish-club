@@ -1,11 +1,5 @@
 import Foundation
 
-/// The host currently exposes no App Group entitlement or native club snapshot.
-/// Sample cards are local, and message URLs carry only the card members choose to send.
-enum ClubDataStore {
-    static func card(kind: CardKind) -> MessageState { MessageState.sample(kind: kind) }
-}
-
 /// A selected message can still be sitting unsent in the Messages composer.
 /// Never treat its local response as committed until didStartSending arrives.
 enum CardSelection {
