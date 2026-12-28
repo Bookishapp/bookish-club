@@ -42,3 +42,16 @@
 #detail[data-community] .tea-empty-first>.tea-starter{color:#fce4ef}
 #detail[data-community] .tea-empty-first>.eyebrow{color:#ffabc9}
 .my-clubs>.secondary{background:var(--card);color:var(--ink);margin:14px 12px 0 0}
+
+/* 5. The card preview is white, so its words are dark. It showed white on white. */
+#detail[data-community] .message-card-preview :is(h2,p:not(.eyebrow),footer,strong,.card-counts){color:var(--ink)}
+
+/* 6. No club yet, and the loading line, on the wine background */
+.no-club-state>p,.loading>p{color:#fce4ef}
+.no-club-state>.text-button{color:#ffabc9}
+
+/* 7. Every date box stays inside its card, the way the meeting form already does */
+#detail[data-community] input[type=datetime-local]{-webkit-appearance:none;appearance:none;display:block;box-sizing:border-box;width:100%;min-width:0;max-width:100%;text-align:left}
+
+/* 8. Room for the clock and the island when the search box moves to the top */
+[data-book-picker] label{scroll-margin-top:calc(env(safe-area-inset-top) + 16px)}

@@ -14,7 +14,11 @@ export function bindBookPickers(scope:HTMLElement,onChoose?:(book:Book,name:stri
   if(picker.dataset.bound)continue;picker.dataset.bound='true';
   const input=picker.querySelector<HTMLInputElement>('[data-book-query]')!,results=picker.querySelector<HTMLElement>('[data-book-results]')!,select=picker.querySelector<HTMLSelectElement>('select')!,error=picker.querySelector<HTMLElement>('[data-book-error]')!;
   let hits:Book[]=[];
-  const search=createBookSearch(()=>data.books,(books,state)=>{if(!picker.isConnected){search.cancel();return;}hits=books;renderBookResults(results,books,input.value,state);});
+  // On a phone the keyboard covers whatever is under the box, so move the box to the top and leave room for the books.
+  // The page may be too short until the books arrive, so it moves again then.
+  const lift=()=>{if(globalThis.matchMedia?.('(pointer:coarse)').matches&&input.isConnected&&document.activeElement===input)input.closest('label')!.scrollIntoView({block:'start'});};
+  input.addEventListener('focus',()=>{setTimeout(lift,350);});
+  const search=createBookSearch(()=>data.books,(books,state)=>{if(!picker.isConnected){search.cancel();return;}hits=books;renderBookResults(results,books,input.value,state);if(state!=='searching')lift();});
   const observer=new MutationObserver(()=>{if(!picker.isConnected){search.cancel();observer.disconnect();}});
   observer.observe(picker.ownerDocument.body,{childList:true,subtree:true});
   const choose=async(book:Book)=>{
