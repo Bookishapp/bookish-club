@@ -93,3 +93,11 @@ test('A panel link loads the club again and shows a new winner before moving on'
  x.el('.winner-moment');await x.click('#moment-continue');await settle();
  assert.equal(x.el('[data-room-tab=meet]').getAttribute('aria-pressed'),'true');
 });
+test('A club you were removed from does not come back behind Back',async t=>{
+ const x=await launch('ios');t.after(()=>x.dom.window.close());
+ const name=x.el('#detail-title').textContent;assert.ok(name);
+ x.setTweak((url,data)=>url.endsWith('bookish_my_clubs')?[]:data);
+ await x.ui.openMessage('bookish://widget/log');await settle();
+ const back=x.w.document.querySelector('#community-back,#community-close,.community-back');if(back)await x.ui.click(back);await settle();
+ assert.ok(!x.el('#detail').textContent.includes(name),'The old club stays closed');
+});

@@ -270,7 +270,9 @@ function clubRows(){return clubs.length?`<ul class="profile-clubs">${clubs.map(c
 function noClubView(){return `<section class="no-club-state"><div class="empty-club-art">${art('wave','')}</div><h1>You’re not in a club yet.</h1><p>Find one near you, join with a code from a friend, or start your own.</p><button data-tab="near" class="primary">Find a club near me</button><button id="redeem-invite" class="text-button">I have an invite code</button><button id="create-club" class="text-button">Start a club</button></section>`;}
 function presentMoment(kind:'approved'|'started'){if(home&&!hasSeen(kind,home.club.id)){markSeen(kind,home.club.id);page=kind;show();}}
 let requests:any[]=[];
-async function reload(){if(!client.user)return;const generation=privateGeneration,userID=client.user.id;const result=await Promise.all([client.rpc('bookish_my_account'),client.rpc('bookish_my_clubs'),client.rpc('bookish_my_content_filters')]);if(generation!==privateGeneration||userID!==client.user?.id)return;account=result[0];clubs=result[1]||[];filters=result[2]||[];pendingClubs=readPending();}
+async function reload(){if(!client.user)return;const generation=privateGeneration,userID=client.user.id;const result=await Promise.all([client.rpc('bookish_my_account'),client.rpc('bookish_my_clubs'),client.rpc('bookish_my_content_filters')]);if(generation!==privateGeneration||userID!==client.user?.id)return;account=result[0];clubs=result[1]||[];filters=result[2]||[];pendingClubs=readPending();
+ // Somebody removed from the open club must not find it again behind Back.
+ if(home&&!clubs.some(c=>c.id===home!.club.id)){home=null;clearFeatures();}}
 function reset(){privateGeneration++;if(isIOS)void MessageCards.clearWidgets().catch(()=>{});clearFeatures();readingRequest.clear();account=null;clubs=[];home=null;votes={};filters=[];pendingClubs=[];page=null;afterAuth=null;pendingRef='';notice='';invite='';usePassword=false;authResume=null;drafts={};}
 async function openHome(id:string){
  const generation=++privateGeneration,owner=client.user?.id;
