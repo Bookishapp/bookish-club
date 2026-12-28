@@ -44,7 +44,7 @@
 .my-clubs>.secondary{background:var(--card);color:var(--ink);margin:14px 12px 0 0}
 
 /* 5. The card preview is white, so its words are dark. It showed white on white. */
-#detail[data-community] .message-card-preview :is(h2,p:not(.eyebrow),footer,strong,.card-counts){color:var(--ink)}
+#detail[data-community] .message-card-preview,#detail[data-community] .message-card-preview>h2{color:var(--ink)}
 
 /* 6. No club yet, and the loading line, on the wine background */
 .no-club-state>p,.loading>p{color:#fce4ef}

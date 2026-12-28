@@ -8,10 +8,10 @@ const result=await build({root:new URL('../',import.meta.url).pathname,configFil
 const script=(Array.isArray(result)?result[0]:result).output.find(x=>x.type==='chunk').code;
 async function launch(platform='web',role='member'){
  const dom=new JSDOM('<dialog id="detail"></dialog>',{url:'https://localhost/',runScripts:'outside-only'}),w=dom.window,api=createFixtureAPI({role}),shares=[],cards=[],notices=[];
- let shareError=null,failReload=false;
+ let shareError=null,failReload=false,tweak=null;
  w.AbortSignal=globalThis.AbortSignal;
  w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;};
- const respond=async(url,body,method)=>{if(failReload&&url.endsWith('bookish_my_account'))throw Error('Offline fixture');return api.respond(url,body,method);};
+ const respond=async(url,body,method)=>{if(failReload&&url.endsWith('bookish_my_account'))throw Error('Offline fixture');const data=structuredClone(await api.respond(url,body,method));return tweak?tweak(url,data)??data:data;};
  w.fetch=async(url,o={})=>{const data=await respond(url,o.body?JSON.parse(o.body):{},o.method);return{ok:true,status:200,text:async()=>JSON.stringify(data)};};
  if(platform!=='web'){
   w.CapacitorCustomPlatform={name:platform};
@@ -29,7 +29,7 @@ async function launch(platform='web',role='member'){
  const el=s=>{const n=w.document.querySelector(s);assert.ok(n,s);return n;},click=async s=>ui.click(el(s)),put=(s,v)=>el(s).value=v,submit=async s=>ui.submit(el(s));
  await ui.join('our-club');put('[name=email]','reader@example.test');await submit('#account-email');put('[name=token]','0123');await submit('#account-code');put('[name=display_name]','Alex');el('[name=adult]').checked=true;el('[name=terms]').checked=true;await submit('#account-terms');
  const b=w.document.createElement('button');b.dataset.home=ids.club;await ui.click(b);
- return{dom,w,ui,el,click,put,submit,shares,cards,notices,setShareError:e=>shareError=e,failReload:()=>failReload=true};
+ return{dom,w,ui,el,click,put,submit,shares,cards,notices,setShareError:e=>shareError=e,failReload:()=>failReload=true,setTweak:f=>tweak=f};
 }
 for(const platform of ['web','android','ios'])for(const role of ['member','host'])test(`Widgets visibility: ${platform} ${role}`,async t=>{
  const x=await launch(platform,role);t.after(()=>x.dom.window.close());
@@ -77,4 +77,19 @@ test('A real card wins over an abandoned Messages panel link',async t=>{
  x.put('[name=email]','reader@example.test');await x.submit('#account-email');x.put('[name=token]','0123');await x.submit('#account-code');
  await x.click('[data-message-club]');await settle();
  assert.equal(x.el('[data-room-tab=votes]').getAttribute('aria-pressed'),'true');
+});
+test('A panel link with two clubs asks which one, then goes to the right tab',async t=>{
+ const x=await launch('ios');t.after(()=>x.dom.window.close());
+ x.setTweak((url,data)=>url.endsWith('bookish_my_clubs')?[...data,{...data[0],id:'20000000-0000-4000-8000-0000000000ff',name:'Second club'}]:data);
+ await x.ui.openMessage('bookish://widget/vote');await settle();
+ assert.equal(x.w.document.querySelectorAll('[data-message-club]').length,2);
+ await x.click('[data-message-club]');await settle();
+ assert.equal(x.el('[data-room-tab=votes]').getAttribute('aria-pressed'),'true');
+});
+test('A panel link loads the club again and shows a new winner before moving on',async t=>{
+ const x=await launch('ios');t.after(()=>x.dom.window.close());
+ x.setTweak((url,data)=>{if(url.endsWith('bookish_club_home'))data.votes=data.votes.map(v=>({...v,id:'50000000-0000-4000-8000-0000000000fe',status:'closed'}));if(url.endsWith('bookish_notifications'))throw Error('Notifications are down');return data;});
+ await x.ui.openMessage('bookish://widget/meeting');await settle();
+ x.el('.winner-moment');await x.click('#moment-continue');await settle();
+ assert.equal(x.el('[data-room-tab=meet]').getAttribute('aria-pressed'),'true');
 });

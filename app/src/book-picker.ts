@@ -14,10 +14,19 @@ export function bindBookPickers(scope:HTMLElement,onChoose?:(book:Book,name:stri
   if(picker.dataset.bound)continue;picker.dataset.bound='true';
   const input=picker.querySelector<HTMLInputElement>('[data-book-query]')!,results=picker.querySelector<HTMLElement>('[data-book-results]')!,select=picker.querySelector<HTMLSelectElement>('select')!,error=picker.querySelector<HTMLElement>('[data-book-error]')!;
   let hits:Book[]=[];
-  // On a phone the keyboard covers whatever is under the box, so move the box to the top and leave room for the books.
-  // The page may be too short until the books arrive, so it moves again then.
-  const lift=()=>{if(globalThis.matchMedia?.('(pointer:coarse)').matches&&input.isConnected&&document.activeElement===input)input.closest('label')!.scrollIntoView({block:'start'});};
-  input.addEventListener('focus',()=>{setTimeout(lift,350);});
+  // On a phone the keyboard can cover the first book or Try again. Move the box up only when that happens,
+  // only while somebody is typing in it, and never after they scroll on their own.
+  let typing=false;
+  const stop=()=>{typing=false;};
+  input.addEventListener('input',()=>{typing=true;globalThis.addEventListener?.('touchmove',stop,{once:true,passive:true});});
+  input.addEventListener('blur',stop);
+  const lift=()=>{
+   const view=globalThis.visualViewport,first=results.querySelector('li,[data-book-retry]');
+   if(!typing||!view||!first||!globalThis.matchMedia?.('(pointer:coarse)').matches||document.activeElement!==input)return;
+   // With the keyboard up, iOS measures from the top of what's visible, so offsetTop stays out of it.
+   // 60 leaves room for the bar iOS floats above its keyboard.
+   if(first.getBoundingClientRect().bottom>view.height-60)input.closest('label')!.scrollIntoView({block:'start'});
+  };
   const search=createBookSearch(()=>data.books,(books,state)=>{if(!picker.isConnected){search.cancel();return;}hits=books;renderBookResults(results,books,input.value,state);if(state!=='searching')lift();});
   const observer=new MutationObserver(()=>{if(!picker.isConnected){search.cancel();observer.disconnect();}});
   observer.observe(picker.ownerDocument.body,{childList:true,subtree:true});
