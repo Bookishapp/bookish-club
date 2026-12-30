@@ -1,7 +1,7 @@
 // Transport unwraps RPC data and throws on backend errors. No raw rating reads.
-export type LibraryRPC = (name:'bookish_library'|'bookish_rate_book'|'bookish_recommendations'|'bookish_rating_action',args:Record<string,unknown>)=>Promise<unknown>;
+export type LibraryRPC = (name:'bookish_library'|'bookish_rate_privately'|'bookish_recommendations'|'bookish_rating_action',args:Record<string,unknown>)=>Promise<unknown>;
 export type LibraryBook = {id:string;title:string;authors:string[];coverId:number|null;coverUrl:string|null;moods:string[]};
-export type BookRating = {hearts:number;take:string;anonymous:boolean};
+export type BookRating = {hearts:number;take:string};
 export type ShelfBook = {
   book:LibraryBook;status:'reading'|'finished'|'dropped';startedAt:string|null;finishedAt:string|null;
   meanHearts:number|null;ratedCount:number;memberCount:number;myRating:BookRating|null;
@@ -25,14 +25,13 @@ function parseBook(value:unknown):LibraryBook{
  return {id:nonempty(b.id),title:nonempty(b.title),authors:strings(b.authors),coverId,coverUrl,moods:strings(b.moods)};
 }
 function parseRating(value:unknown):BookRating{
- const r=object(value);const n=integer(r.hearts);hearts(n);if(typeof r.anonymous!=='boolean')throw Error();const take=string(r.take);if([...take].length>280)throw Error();return {hearts:n,take,anonymous:r.anonymous};
+ const r=object(value);const n=integer(r.hearts);hearts(n);const take=r.private===true?string(r.take):'';if([...take].length>280)throw Error();return {hearts:n,take};
 }
 function parseShelfBook(value:unknown):ShelfBook{
  const r=object(value);if(r.status!=='reading'&&r.status!=='finished'&&r.status!=='dropped')throw Error();
  const ratedCount=integer(r.rated_count),memberCount=integer(r.member_count);if(ratedCount>memberCount)throw Error();
  const meanHearts=r.mean_hearts===null?null:hearts(r.mean_hearts);if(meanHearts!==null&&ratedCount<5)throw Error();
- let favoriteTake:ShelfBook['favoriteTake']=null;
- if(r.favorite_take!==null){const t=object(r.favorite_take);if(!uuid(t.id)||r.status==='reading')throw Error();favoriteTake={id:t.id,body:nonempty(t.body),attribution:nonempty(t.attribution)};if([...favoriteTake.body].length>280)throw Error();}
+ const favoriteTake=null;
  return {book:parseBook(r.book),status:r.status,startedAt:nullableString(r.started_at),finishedAt:nullableString(r.finished_at),meanHearts,ratedCount,memberCount,myRating:r.my_rating===null?null:parseRating(r.my_rating),favoriteTake};
 }
 export async function loadLibrary(rpc:LibraryRPC,clubId:string):Promise<ClubLibrary>{
@@ -40,9 +39,8 @@ export async function loadLibrary(rpc:LibraryRPC,clubId:string):Promise<ClubLibr
 }
 export async function saveBookRating(rpc:LibraryRPC,clubId:string,bookId:string,rating:BookRating):Promise<ShelfBook>{
  if(!uuid(clubId)||!bookId.trim()||!Number.isInteger(rating.hearts)||rating.hearts<1||rating.hearts>5)throw new Error('Choose 1 to 5 stars for your rating.');
- if(typeof rating.anonymous!=='boolean')throw new Error('Choose an attribution for your rating.');
  if(typeof rating.take!=='string'||[...rating.take].length>280)throw new Error('A take can be up to 280 characters.');
- try{return parseShelfBook(await rpc('bookish_rate_book',{p_club:clubId,p_book:bookId,p_hearts:rating.hearts,p_take:rating.take.trim(),p_anonymous:rating.anonymous}));}catch{throw unavailable('rating');}
+ try{return parseShelfBook(await rpc('bookish_rate_privately',{p_club:clubId,p_book:bookId,p_hearts:rating.hearts,p_take:rating.take.trim()}));}catch{throw unavailable('rating');}
 }
 export async function loadRecommendations(rpc:LibraryRPC,clubId:string):Promise<BookRecommendation[]>{
  try{if(!uuid(clubId))throw Error();const data=await rpc('bookish_recommendations',{p_club:clubId});if(!Array.isArray(data)||data.length>12)throw Error();return data.map(value=>{const r=object(value),because=object(r.because_book),clubs=integer(r.clubs);if(clubs<3)throw Error();return {book:parseBook(r.book),becauseBook:{id:nonempty(because.id),title:nonempty(because.title)},meanHearts:hearts(r.mean_hearts),clubs};});}catch{throw unavailable('recommendations');}

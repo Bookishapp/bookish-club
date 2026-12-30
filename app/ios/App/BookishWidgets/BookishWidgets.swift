@@ -95,9 +95,9 @@ struct BookishWidgetView: View {
     private func tea(_ s: WidgetSnapshot) -> some View {
         ZStack(alignment: .bottomTrailing) {
             VStack(alignment: .leading, spacing: 6) {
-                Text("The Tea").font(sans(11)).foregroundStyle(wine)
-                Text("\(s.newTakes) new takes" + (s.chapter.map { "\non ch. \($0)" } ?? "")).font(serif(20)).lineLimit(3).minimumScaleFactor(0.7)
-                Text("\(s.sealedTakes) sealed\npast your page").font(sans(10)).lineLimit(2).foregroundStyle(.black.opacity(0.65))
+                Text("Bookmarks").font(sans(11)).foregroundStyle(wine)
+                Text("Leave a thought").font(serif(20)).lineLimit(3).minimumScaleFactor(0.7)
+                Text("Open your book club").font(sans(10)).lineLimit(2).foregroundStyle(.black.opacity(0.65))
                 Spacer(minLength: 0)
             }.frame(maxWidth:.infinity,alignment:.leading).padding(14)
             Image("TeaCup").resizable().scaledToFit().frame(width:53,height:53).padding(11).accessibilityHidden(true)
@@ -131,8 +131,8 @@ struct BookishConfiguredWidget: Widget {
                 BookishWidgetView(snapshot: entry.snapshot, style: style).containerBackground(.clear, for: .widget)
             } else { BookishWidgetView(snapshot: entry.snapshot, style: style) }
         }
-        .configurationDisplayName(style == .reading ? "Reading together" : style == .meeting ? "Club night" : "The Tea")
-        .description(style == .reading ? "Your page, your reading stop, and friends sharing bookmarks." : style == .meeting ? "Your next meeting and RSVP." : "Fresh take counts. Spoilers stay sealed.")
+        .configurationDisplayName(style == .reading ? "Reading together" : style == .meeting ? "Club night" : "Bookmarks")
+        .description(style == .reading ? "Your page, your reading stop, and friends sharing bookmarks." : style == .meeting ? "Your next meeting and RSVP." : "Open your club to leave a bookmark.")
         .supportedFamilies(style == .reading ? [.systemMedium] : [.systemSmall])
         .contentMarginsDisabled()
     }

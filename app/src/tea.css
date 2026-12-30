@@ -140,3 +140,102 @@
 @media(max-width:350px){.my-progress{padding-right:64px}.reading-art{right:-8px;width:65px}.log-cancel{left:auto!important}}
 #detail[data-community] .floating-action{position:fixed;right:max(18px,calc((100vw - 720px)/2 + 18px));bottom:calc(18px + env(safe-area-inset-bottom));float:none;margin:0}
 #detail[data-community=home] .floating-action{bottom:calc(90px + env(safe-area-inset-bottom))}
+
+/* The signed page, on the same painted wall as the book. */
+#detail[data-community]:has(.bookmark-room,.bookmark-compose,.bookmark-thread),
+#detail[data-community=rating],#detail[data-community=log]{
+ --title:'Young Serif',Georgia,serif;
+ overflow-wrap:anywhere;
+ padding-top:max(1rem,env(safe-area-inset-top));
+}
+.bookmark-top{display:flex;align-items:center;justify-content:space-between;margin:0 0 1rem}
+.bookmark-top img{width:7.5rem;max-width:48%}
+#detail[data-community] .bookmark-top button{
+ display:grid;place-items:center;color:var(--paper);font:bold 1.55rem/1 var(--ui);
+ width:44px;height:44px;padding:0;background:none
+}
+#detail[data-community]:has(.bookmark-room) .community-content{display:flex;flex-direction:column}
+#detail[data-community]:has(.bookmark-room) .tea-sections{order:2;margin:1.2rem 0 0}
+#detail[data-community]:has(.bookmark-room) .tea-sections button{min-height:44px;font-size:.83rem}
+.bookmark-book{display:flex;align-items:center;gap:1rem;padding:0 .4rem}
+#detail[data-community] .bookmark-book .community-book-cover{
+ width:24%;height:auto;aspect-ratio:2/3;flex:none;transform:rotate(-3deg);border-radius:2px
+}
+#detail[data-community] .bookmark-book h1,#detail[data-community] .bookmark-compose h1,
+#detail[data-community] .bookmark-greeting h2,#detail[data-community] .bookmark-thread h2{
+ font:400 1.65rem/1.16 var(--title);color:var(--paper);margin:0;letter-spacing:0;text-align:left
+}
+#detail[data-community] .bookmark-book button{
+ display:block;background:var(--pink);color:var(--wine);margin:.8rem 0 0;
+ padding:.55rem .95rem;min-height:44px;border-radius:2rem;font:800 .92rem/1.3 var(--ui)
+}
+.bookmark-greeting{display:flex;align-items:center;justify-content:space-between;min-height:5.5rem;gap:.3rem}
+#detail[data-community] .bookmark-greeting .bookmark-friend{position:static;width:27%;height:auto;margin:0 .45rem -.65rem 0;object-fit:contain}
+.bookmark-note,.bookmark-quiet,.bookmark-paper{
+ position:relative;background:var(--paper);color:var(--ink);border-radius:1.2rem;
+ padding:0 1.15rem 1.25rem;box-shadow:var(--shadow-sheet);margin:0 0 1.1rem
+}
+.bookmark-note header{display:flex;align-items:flex-start;gap:1rem}
+.bookmark-stitch{width:2.6rem;flex:none;margin-left:.25rem}
+.bookmark-note header div{padding-top:1.2rem}
+.bookmark-note header strong{display:block;font:400 1.35rem/1.2 var(--title);color:var(--green)}
+.bookmark-note header small{display:block;font:800 .9rem/1.4 var(--ui);color:var(--wine);margin-top:.2rem}
+#detail[data-community] .bookmark-note header button{margin-left:auto;min-width:44px;min-height:44px;color:var(--wine);font:bold 1.35rem var(--ui);background:none}
+#detail[data-community] .bookmark-note>p{
+ font:400 1.6rem/1.23 var(--title);margin:1.4rem .2rem 2rem;color:var(--ink);
+ white-space:pre-wrap;overflow-wrap:anywhere
+}
+#detail[data-community] .bookmark-action{
+ display:flex;align-items:center;justify-content:center;background:var(--green);color:var(--paper);
+ width:100%;border-radius:2rem;min-height:3.25rem;font:800 1rem/1.35 var(--ui);padding:.75rem 1rem;
+ white-space:normal;height:auto
+}
+#detail[data-community] .bookmark-action#new-take{
+ justify-content:space-between;border-radius:1rem;padding:1.25rem 1.35rem;
+ font:400 1.08rem/1.3 var(--title);text-align:left;gap:.5rem
+}
+#detail[data-community] .bookmark-sip{min-height:44px;color:var(--wine);background:none;display:flex;align-items:center;gap:.45rem;margin:.5rem auto 0}
+.bookmark-thread>h2{padding:1rem 0}
+.bookmark-quiet{padding:1.6rem;font:400 1.25rem/1.45 var(--title)}
+.bookmark-quiet .bookmark-action{margin-top:1rem}
+#detail[data-community] .bookmark-compose{padding:1rem 1rem max(2rem,env(safe-area-inset-bottom))}
+#detail[data-community] .bookmark-compose>p{margin:.5rem 0 1.25rem;font-size:1rem}
+#detail[data-community] .bookmark-paper{padding:1.2rem;margin-bottom:.5rem}
+#detail[data-community] .bookmark-paper label{display:block;font:800 1rem/1.4 var(--ui);color:var(--wine);margin:0 0 1rem}
+#detail[data-community] .bookmark-paper input[type=number]{width:6rem;min-height:44px;margin-left:.6rem;text-align:center;display:inline-block;border-radius:2rem;background:var(--pink);color:var(--wine);font:800 1.1rem var(--ui)}
+#detail[data-community] #room-take .bookmark-paper textarea{display:block;background:var(--paper);color:var(--ink);margin:.5rem 0 0;padding:.7rem;min-height:7rem;font:400 1.2rem/1.4 var(--title);border:1px solid var(--mut)}
+.bookmark-paper small{display:block;margin:-.65rem 0 1rem;text-align:right}
+#detail[data-community] .bookmark-paper p,#detail[data-community] #room-take .bookmark-paper label.check,#detail[data-community] .rating-paper .private-line{font:600 .9rem/1.5 var(--ui);color:var(--ink);margin:0 0 .85rem}
+#detail[data-community] .bookmark-paper .check{display:flex;min-height:44px;gap:.65rem;align-items:center}
+#detail[data-community] .bookmark-paper .form-message:empty{display:none}
+#detail[data-community] .bookmark-paper .form-message:not(:empty){color:var(--wine);margin-top:1rem}
+#detail[data-community] #cancel-take{min-height:44px;margin:auto;display:block;font-size:1rem}
+#detail[data-community=log] .reading-status-choices .check:focus-within,
+#detail[data-community=rating] .heart-picker label:focus-within{outline:3px solid var(--wine);outline-offset:2px}
+#detail[data-community=log] .reading-status-choices .check{white-space:normal;height:auto;min-height:44px;line-height:1.4}
+@media(prefers-reduced-motion:no-preference){
+ .bookmark-note{animation:open-bookmark .22s ease-out}
+ @keyframes open-bookmark{from{opacity:0;transform:translateY(8px) rotate(-.5deg)}}
+}
+#detail[data-community=log] .reading-log-sheet{margin-top:5rem;min-height:0}
+#detail[data-community=log] .reading-status-choices .check{font-size:.9rem!important;text-align:left}
+#detail[data-community=log] .reading-status-choices .check:has(input:checked){background:var(--pink);color:var(--wine)}
+#detail[data-community=rating] .heart-picker{min-inline-size:0;gap:.3rem}
+#detail[data-community=rating] .heart-picker label{min-width:0;min-height:44px}
+#detail[data-community=rating] .rating-paper>label{font-size:1rem!important}
+#detail[data-community] .bookmark-book>div,#detail[data-community] .bookmark-greeting h2,.bookmark-note header div{min-width:0}
+#detail[data-community] .bookmark-paper input[type=checkbox]{width:1.35rem;height:1.35rem;flex:none;accent-color:var(--green)}
+#detail[data-community]:has(.bookmark-room) .tea-sections{flex-wrap:wrap}
+#detail[data-community]:has(.bookmark-room) .tea-sections button{flex:1 0 auto}
+#detail[data-community]:has(.bookmark-room) .tea-sections button[aria-pressed=false]{color:var(--paper)}
+
+#detail[data-community] #new-take+.bookmark-note{margin-top:1.1rem}
+#detail[data-community=log] .log-art{height:6rem;width:6rem;top:-5.25rem}
+#detail[data-community=log] .log-cancel{min-height:44px;font-size:1rem}
+#detail[data-community] .bookmark-note header button:focus-visible,
+#detail[data-community] .bookmark-paper :focus-visible{outline:3px solid var(--wine);outline-offset:2px}
+@media(max-width:350px){
+ #detail[data-community] .bookmark-compose{padding-inline:0}
+ #detail[data-community] .bookmark-note header{gap:.6rem}
+ #detail[data-community] .bookmark-greeting h2{font-size:1.4rem}
+}

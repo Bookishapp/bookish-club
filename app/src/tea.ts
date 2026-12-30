@@ -1,27 +1,47 @@
 import { esc } from './domain.ts';
-import { icon, spot } from './design.ts';
+import { spot } from './design.ts';
 export type RPC=(name:string,args?:Record<string,unknown>)=>Promise<any>;
-export interface Take {id:string;parent_id:string|null;body:string|null;page:number|null;did_not_finish:boolean;sealed:boolean;sips:number;sipped:boolean;reply_count:number;created_at:string}
-export interface Reading {book:any;my_page:number;my_finished:boolean;my_did_not_finish:boolean;sharing:boolean;meeting_mark:number|null;members:{user_id:string;display_name:string;page:number;finished:boolean}[]}
+export interface Take {signed_name:string;id:string;parent_id:string|null;body:string|null;page:number|null;did_not_finish:boolean;sealed:boolean;sips:number;sipped:boolean;reply_count:number;created_at:string}
+export interface Reading {different_edition?:boolean;book:any;my_page:number;my_finished:boolean;my_did_not_finish:boolean;sharing:boolean;meeting_mark:number|null;members:{user_id:string;display_name:string;page:number;finished:boolean}[]}
 export interface ClubNotification {id:string;club_id:string;kind:'new_take'|'vote_opened'|'meeting_reminder'|'join_request';target_id:string;created_at:string;read_at:string|null}
 export const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export function takePayload(club:string,book:string,body:string,page:number|null,dnf:boolean,parent:string|null=null){
- body=body.trim();if(!body||[...body].length>280)throw Error('Write a take between 1 and 280 characters.');
- if(dnf?page!==null:page===null||!Number.isInteger(page)||page<0)throw Error('Choose a page, no spoilers, or DNF.');
- return {p_club:club,p_book:book,p_body:body,p_page:page,p_dnf:dnf,p_parent:parent};
+export const canSign=(name:string)=>!!name.trim()&&name.trim().toLowerCase()!=='anonymous';
+export function takePayload(club:string,book:string,body:string,page:number,name:string,different:boolean,parent:string|null=null){
+ body=body.trim();
+ if(!body||[...body].length>280)throw Error('Write a thought between 1 and 280 characters.');
+ if(!Number.isInteger(page)||page<1)throw Error('Choose a page in the book.');
+ if(!canSign(name))throw Error('Add a display name first.');
+ return {p_club:club,p_book:book,p_body:body,p_page:page,p_name:name.trim(),p_different:different,p_parent:parent};
 }
-export function takeCard(t:Take,thread=false):string{
- const sealed=t.sealed||t.body===null,marker=t.did_not_finish?'DNF':t.page===0?'No spoilers':`p. ${t.page}`;
- return `<article class="take-card ${sealed?'take-sealed':''}" data-take-id="${esc(t.id)}"><header><span class="anonymous-mask" aria-hidden="true"><svg viewBox="0 0 30 24" width="22" height="20" fill="none"><path d="M3 7 Q8 5 15 8 Q22 5 27 7 L26 15 Q22 20 17 14 L15 12 L13 14 Q8 20 4 15 Z" fill="#fffdff"/><path d="M7 11 L11 12 M19 12 L23 11" stroke="#35182c" stroke-width="2" stroke-linecap="round"/></svg></span><strong>Anonymous</strong><span class="take-marker">${esc(marker)}</span><button class="take-menu" data-content="${esc(t.id)}" data-kind="take" data-label="Anonymous take" aria-label="Report, hide, or block this take">···</button></header>${sealed?`<div class="sealed-take"><div class="sealed-lines" aria-hidden="true"><i></i><i></i><i></i></div><p>${icon('lock')} ${t.did_not_finish?'Sealed until you finish':`Sealed until p. ${t.page}`}</p><small>Log your page to read when you’re ready.</small></div>`:`<p class="take-body">${esc(t.body!)}</p><footer><button class="sip-button" data-sip="${esc(t.id)}" data-sipped="${t.sipped}" aria-pressed="${t.sipped}" aria-label="${t.sipped?'Remove sip':'Sip this take'}">${spot('tea',24)} ${t.sips} <span>${t.sips===1?'sip':'sips'}</span></button>${!thread?`<button class="reply-button" data-thread="${esc(t.id)}">${icon('chat')} ${t.reply_count} <span>${t.reply_count===1?'reply':'replies'}</span></button>`:''}<button class="take-share" data-card-kind="take" data-card-id="${esc(t.id)}" aria-label="Share sealed take card">${icon('share')}</button></footer>`}</article>`;
+export function signed(t:Take){
+ return t.sealed===false&&!!t.body&&canSign(t.signed_name||'')&&Number.isInteger(t.page)&&(t.page??0)>0;
+}
+export function takeCard(t:Take,name:string,thread=false):string{
+ if(!signed(t))return '';
+ const id=esc(t.id);
+ return `<article class="bookmark-note" data-take-id="${id}">
+  <header>
+   <svg class="bookmark-stitch" viewBox="0 0 40 70" aria-hidden="true">
+    <path fill="var(--pink)" d="M0 0H40V70L20 57L0 70Z"/>
+    <path fill="none" stroke="var(--wine)" stroke-dasharray="3 3" d="M5 3V57M35 3V57"/>
+    <path fill="none" stroke="var(--wine)" stroke-width="2" d="M20 30Q4 15 15 14L20 17Q25 11 29 16Q30 20 20 30Z"/>
+   </svg>
+   <div><strong>${esc(t.signed_name)}</strong><small>Page ${t.page}</small></div>
+   <button data-content="${id}" data-kind="take" data-label="Bookmark" aria-label="Report, hide, or block this bookmark">···</button>
+  </header>
+  <p>${esc(t.body!)}</p>
+  ${thread?'':`<button class="bookmark-action" data-thread="${id}">${t.reply_count?`Read ${t.reply_count} ${t.reply_count===1?'reply':'replies'}`:canSign(name)?`Reply as ${esc(name)}`:'Reply'}</button>`}
+  ${thread||t.sips?`<button class="bookmark-sip" data-sip="${id}" data-sipped="${t.sipped}" aria-pressed="${t.sipped}">${spot('tea',24)} ${t.sipped?'Undo sip':'Sip'} · ${t.sips}</button>`:''}
+ </article>`;
 }
 export class ReadingRequest {
  private key='';private request='';private makeID:()=>string;
  constructor(makeID=()=>crypto.randomUUID()){this.makeID=makeID;}
- values(club:string,book:string,page:number,finished:boolean,dnf:boolean){
+ values(club:string,book:string,page:number,finished:boolean,dnf:boolean,different=false){
   if(!Number.isInteger(page)||page<0||finished&&dnf)throw Error('Choose a valid page and one reading status.');
-  const key=JSON.stringify([club,book,page,finished,dnf]);if(this.key!==key){this.key=key;this.request=this.makeID();}
+  const key=JSON.stringify([club,book,page,finished,dnf,different]);if(this.key!==key){this.key=key;this.request=this.makeID();}
   return {p_club:club,p_book:book,p_page:page,p_finished:finished,p_dnf:dnf,p_request:this.request};
  }
  clear(){this.key='';this.request='';}
 }
-export function messageLink(kind:'take'|'vote'|'meeting',id:string){if(!uuid.test(id))throw Error('This card is unavailable.');return `https://meetbookish.com/imessage/v2/${kind}/${id}`;}
+export function messageLink(kind:'take'|'vote'|'meeting',id:string){if(kind==='take'||!uuid.test(id))throw Error('This card is unavailable.');return `https://meetbookish.com/imessage/v2/${kind}/${id}`;}

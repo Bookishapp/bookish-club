@@ -7,12 +7,12 @@ const row={book,status:'finished',started_at:'2026-09-01',finished_at:'2026-10-0
 const payload={club:{id:club,name:'Readers',created_at:'2026-03-01T00:00:00Z'},books:[row]};
 test('library projects safe fields and restores own rating and shared shelf history',async()=>{
  const result=await loadLibrary(async()=>({...payload,author_id:'private',books:[{...row,user_id:'private'}]}),club);
- assert.equal(result.books[0].myRating?.hearts,4);assert.equal(result.books[0].meanHearts,4.2);assert.equal(result.books[0].favoriteTake?.attribution,'Anonymous');assert.ok(!JSON.stringify(result).includes('private'));assert.equal(result.club.name,'Readers');
+ assert.equal(result.books[0].myRating?.hearts,4);assert.equal(result.books[0].meanHearts,4.2);assert.equal(result.books[0].favoriteTake,null);assert.equal(result.books[0].myRating?.take,'');assert.ok(!JSON.stringify(result).includes('private'));assert.equal(result.club.name,'Readers');
 });
-test('saving requires explicit attribution and uses only the rating RPC arguments',async()=>{
- let args:unknown;const result=await saveBookRating(async(name,params)=>{assert.equal(name,'bookish_rate_book');args=params;return row;},club,'persuasion',{hearts:4,take:'  A lovely book  ',anonymous:false});
- assert.deepEqual(args,{p_club:club,p_book:'persuasion',p_hearts:4,p_take:'A lovely book',p_anonymous:false});assert.equal(result.book.id,'persuasion');
- for(const input of [{hearts:0,take:'',anonymous:true},{hearts:4,take:'x'.repeat(281),anonymous:true},{hearts:4,take:'',anonymous:null}])await assert.rejects(saveBookRating(async()=>row,club,'persuasion',input as never),/rating|heart|attribution|280/i);
+test('saving is always private and uses only the rating RPC arguments',async()=>{
+ let args:unknown;const result=await saveBookRating(async(name,params)=>{assert.equal(name,'bookish_rate_privately');args=params;return row;},club,'persuasion',{hearts:4,take:'  A lovely book  '});
+ assert.deepEqual(args,{p_club:club,p_book:'persuasion',p_hearts:4,p_take:'A lovely book'});assert.equal(result.book.id,'persuasion');
+ for(const input of [{hearts:0,take:'',anonymous:true},{hearts:4,take:'x'.repeat(281),anonymous:true}])await assert.rejects(saveBookRating(async()=>row,club,'persuasion',input as never),/rating|heart|attribution|280/i);
 });
 test('recommendation evidence stays numeric and empty data stays empty',async()=>{
  assert.deepEqual(await loadRecommendations(async()=>[],club),[]);

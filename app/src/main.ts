@@ -300,6 +300,9 @@ async function start(){
   if(isAndroid)await NativeApp.addListener('backButton',androidBack);
   if(isNative){await NativeApp.addListener('appUrlOpen',event=>{if(event.url){if(isAndroid)openAppLink(event.url);else void community.openMessage(event.url);}});const launch=await NativeApp.getLaunchUrl();if(launch?.url){if(isAndroid)openAppLink(launch.url);else await community.openMessage(launch.url);}await Notifications.addListener('localNotificationActionPerformed',event=>{const id=event.notification.extra?.clubId;if(id&&(saved[id]||data.clubs.some(c=>c.id===id))){tab='saved';clubId=id;render();}});await NativeApp.addListener('resume',()=>{void refresh();});}
   window.addEventListener('focus',()=>{if(!welcomeShown)void refresh();});
-  document.addEventListener('visibilitychange',()=>{if(document.hidden){clearDiscovery();saved={};clubId=null;render();}else void refresh();});
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden){community.suspendBookmarks();clearDiscovery();saved={};clubId=null;render();}
+    else {void community.resumeBookmarks().catch(()=>community.recoverAuth());void refresh();}
+  });
 }
 void start().catch(()=>{root.innerHTML=`<main class="loading">${art('b-sleepy')}<h1>A fresh page awaits.</h1><p>Close and reopen Bookish to reload your bookshelf.</p></main>`;});

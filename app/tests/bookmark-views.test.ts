@@ -1,0 +1,32 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {teaView,composerView,notificationsView,logView} from '../src/tea-views.ts';
+import {ratingView,shelfView,widgetsView} from '../src/v3-views.ts';
+import type {Take,Reading} from '../src/tea.ts';
+
+test('only signed, open bookmarks and explicitly private rating lines render',()=>{
+ const book={id:'pride-and-prejudice',title:'Pride and Prejudice',pages:351};
+ const row={book,status:'finished',favorite_take:{body:'Old quote',id:'secret'},my_rating:{hearts:3,take:'Old line',anonymous:true}};
+ const note={did_not_finish:false,parent_id:null,created_at:'',sipped:false,id:'secret',signed_name:'Iris',page:210,body:'I owe Darcy an apology.',sealed:false,reply_count:0,sips:0};
+ const read={book,sharing:false,meeting_mark:null,my_did_not_finish:false,my_page:209,my_finished:false,members:[]};
+ const view=(a:Take[],error='',r:Reading|null=read)=>teaView(book,a,error,false,r,'Cleo');
+ const empty=view([]),sealed=view([],'',null);
+ assert.equal(view([{...note,sealed:true}]),empty);
+ assert.equal(view([{...note,signed_name:''}]),empty);
+ assert.match(sealed,/Log your page/);
+ assert.doesNotMatch(empty+sealed,/secret|Iris|210|Darcy/);
+ const open=view([note],'',{...read,my_page:210});
+ assert.match(open,/Iris.*Page 210/s);assert.match(open,/Reply as Cleo/);
+ assert.doesNotMatch(view([note],'Error'),/Darcy|Iris|secret/);
+ assert.doesNotMatch(composerView(book,read,null,'Anonymous'),/room-take|Post as/);
+ assert.match(composerView(book,read,null,'Cleo'),/Post as Cleo/);
+ assert.match(composerView(book,read,note,'Cleo'),/Reply as Cleo/);
+ assert.match(logView(book,read),/Different edition/);
+ const rating=ratingView(book,row,'',null);
+ assert.equal(rating.match(/name="hearts"/g).length,5);
+ assert.match(ratingView(book,{...row,my_rating:{...row.my_rating,private:true,take:'Only mine'}},'',null),/Only mine/);
+ const shelf=shelfView({books:[row]},'');
+ assert.doesNotMatch(shelf+rating,/Old quote|Old line|Anonymous|name="anonymous"/);
+ assert.doesNotMatch(widgetsView(book,read,null),/sealed|new takes|secret|Darcy/);
+ assert.equal(notificationsView([{kind:'new_take',id:'secret',club_id:'club',target_id:'take',created_at:'',read_at:null}],false),notificationsView([],false));
+});
