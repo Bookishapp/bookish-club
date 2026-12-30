@@ -55,3 +55,11 @@
 
 /* 8. Room for the clock and the island when the search box moves to the top */
 [data-book-picker] label{scroll-margin-top:calc(env(safe-area-inset-top) + 16px)}
+
+/* 9. Club night, December 30: words that disappeared into their own background */
+#detail[data-community] .report-target{color:var(--ink)}
+#detail[data-community=report] .community-hero .eyebrow{color:#ffabc9}
+#detail[data-community] .shelf-history .v3-empty p,#detail[data-community=shelf] .v3-empty p{color:#fce4ef!important}
+#detail[data-community] .meeting-time-chips button[aria-pressed=true]{background:var(--pink);color:var(--wine)}
+#detail[data-community] .bring-panel>.small{padding:12px 0;margin:0}
+#detail[data-community=rating] .rating-paper .private-line{margin-top:.6rem}

@@ -13,7 +13,7 @@ test('shared places keep club order, escape names, and show real reader states',
  assert.match(view,/Mira.*Page 120.*You.*Page 75.*&lt;Sage&gt;.*Finished/s);
  assert.match(view,/Club night · Page 100/);
  assert.doesNotMatch(view,/Nora|<Sage>/);
- assert.match(view,/Your club can see your bookmark/);
+ assert.match(view,/Your club can see your logged page/);
 });
 test('no private bookmarks leak into a loading, empty, or failed shelf',()=>{
  for(const view of [readingView(book,null,'','a'),readingView(book,{...reading,members:[],sharing:false},'','b'),readingView(book,reading,'Try again','a')]){

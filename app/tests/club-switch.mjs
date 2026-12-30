@@ -71,7 +71,7 @@ try{
  assert.equal((await current()).title,'East of Eden');
  await click('#our-shelf');await wait(()=>el('.shelf-history h2'),'shelf');
  assert.equal(el('.shelf-history h2').textContent,'Fourth Wing');
- const library=await f.rpc(reader,'bookish_library',[f.club]);
+ const library=await f.rpc(reader,'bookish_shelf',[f.club]);
  assert.equal(library.books.find(row=>row.book.id==='fourth-wing').status,'finished');
  await click('#back-club-home');await reopen();
  const manual=async title=>{

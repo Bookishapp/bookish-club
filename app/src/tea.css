@@ -148,6 +148,8 @@
  overflow-wrap:anywhere;
  padding-top:max(1rem,env(safe-area-inset-top));
 }
+/* The same wall as club night, without the darker wash behind the older pages. */
+#detail[data-community]:has(.bookmark-room,.bookmark-compose,.bookmark-thread){background-color:var(--wine);background-blend-mode:normal}
 .bookmark-top{display:flex;align-items:center;justify-content:space-between;margin:0 0 1rem}
 .bookmark-top img{width:7.5rem;max-width:48%}
 #detail[data-community] .bookmark-top button{
@@ -170,7 +172,8 @@
  padding:.55rem .95rem;min-height:44px;border-radius:2rem;font:800 .92rem/1.3 var(--ui)
 }
 .bookmark-greeting{display:flex;align-items:center;justify-content:space-between;min-height:5.5rem;gap:.3rem}
-#detail[data-community] .bookmark-greeting .bookmark-friend{position:static;width:27%;height:auto;margin:0 .45rem -.65rem 0;object-fit:contain}
+#detail[data-community] .bookmark-greeting .bust{position:relative;z-index:1;flex:none;align-self:flex-end;width:auto;height:5.4rem;margin:0 .9rem -4px 0;pointer-events:none}
+#detail[data-community] .bookmark-top button:first-child svg{width:26px;height:26px}
 .bookmark-note,.bookmark-quiet,.bookmark-paper{
  position:relative;background:var(--paper);color:var(--ink);border-radius:1.2rem;
  padding:0 1.15rem 1.25rem;box-shadow:var(--shadow-sheet);margin:0 0 1.1rem
@@ -203,7 +206,7 @@
 #detail[data-community] .bookmark-paper{padding:1.2rem;margin-bottom:.5rem}
 #detail[data-community] .bookmark-paper label{display:block;font:800 1rem/1.4 var(--ui);color:var(--wine);margin:0 0 1rem}
 #detail[data-community] .bookmark-paper input[type=number]{width:6rem;min-height:44px;margin-left:.6rem;text-align:center;display:inline-block;border-radius:2rem;background:var(--pink);color:var(--wine);font:800 1.1rem var(--ui)}
-#detail[data-community] #room-take .bookmark-paper textarea{display:block;background:var(--paper);color:var(--ink);margin:.5rem 0 0;padding:.7rem;min-height:7rem;font:400 1.2rem/1.4 var(--title);border:1px solid var(--mut)}
+#detail[data-community] #room-take .bookmark-paper textarea{display:block;background:var(--pinkS);color:var(--ink);margin:.5rem 0 0;padding:1rem;min-height:8rem;font:400 1.35rem/1.25 var(--title);border:0;border-radius:.9rem;resize:none}
 .bookmark-paper small{display:block;margin:-.65rem 0 1rem;text-align:right}
 #detail[data-community] .bookmark-paper p,#detail[data-community] #room-take .bookmark-paper label.check,#detail[data-community] .rating-paper .private-line{font:600 .9rem/1.5 var(--ui);color:var(--ink);margin:0 0 .85rem}
 #detail[data-community] .bookmark-paper .check{display:flex;min-height:44px;gap:.65rem;align-items:center}
@@ -217,7 +220,8 @@
  .bookmark-note{animation:open-bookmark .22s ease-out}
  @keyframes open-bookmark{from{opacity:0;transform:translateY(8px) rotate(-.5deg)}}
 }
-#detail[data-community=log] .reading-log-sheet{margin-top:5rem;min-height:0}
+#detail[data-community=log] .reading-log-sheet{margin-top:5rem;min-height:calc(100dvh - 5rem - max(1rem,env(safe-area-inset-top)))}
+#detail[data-community=log]{padding-bottom:0}
 #detail[data-community=log] .reading-status-choices .check{font-size:.9rem!important;text-align:left}
 #detail[data-community=log] .reading-status-choices .check:has(input:checked){background:var(--pink);color:var(--wine)}
 #detail[data-community=rating] .heart-picker{min-inline-size:0;gap:.3rem}
@@ -239,3 +243,6 @@
  #detail[data-community] .bookmark-note header{gap:.6rem}
  #detail[data-community] .bookmark-greeting h2{font-size:1.4rem}
 }
+#detail[data-community] .bookmark-action#new-take svg{stroke-width:2.8}
+#detail[data-community=report] .keep-mine{width:100%}
+#detail[data-community=report] .delete-warning{font-size:1rem;margin:1rem 0 1.4rem}

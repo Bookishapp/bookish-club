@@ -1,6 +1,7 @@
-import {art,icon} from './design.ts';
+import {bust,icon} from './design.ts';
 import {esc} from './domain.ts';
 import {appAsset} from './paths.ts';
+import {stitch} from './tea.ts';
 
 // Every question is safe before finishing. No details from the book required.
 export const questions = [
@@ -36,11 +37,11 @@ export const questions = [
  'Would you read the same book twice if it meant you could read it with a friend?'
 ];
 
-export type Screen='write'|'ready'|'card'|'hands'|'pass'|'menu'|'cover'|'safe'|'error'|'closed'|'unlock'|'returns'|'waiting'|'saved'|'withdrawn';
+export type Screen='write'|'ready'|'card'|'hands'|'pass'|'menu'|'cover'|'safe'|'error'|'closed'|'unlock'|'returns'|'waiting'|'saved'|'withdrawn'|'moved';
 export type NightView={
  screen:Screen; title:string; club:string; date:Date; name:string; pair:boolean;
  safe:boolean; body?:string; signature?:string; page?:number; question:number;
- writing?:boolean; turn?:number; bookmarkError?:boolean; problem?:string; saved?:boolean; setup?:boolean; reporting?:boolean; lines?:string[];
+ writing?:boolean; turn?:number; bookmarkError?:boolean; problem?:string; saved?:boolean; setup?:boolean; reporting?:boolean; early?:boolean; hasBook?:boolean; alone?:boolean; host?:boolean; lines?:string[];
 };
 const memories=['Which scene would you have stayed in a little longer?', 'Who would you pull aside for a quiet word?', 'Which tiny detail are you still thinking about?', 'Where did you change your mind about someone?'];
 const titles=['What book would you put straight into a friend’s hands?', 'What title would you pack for a rainy weekend?', 'Which book would you give your younger self?', 'What book would you buy again just to give it away?'];
@@ -52,7 +53,7 @@ const hands=`<div class="cn-hands">
 const headings:Record<Screen,string>={
  write:'For the bowl',ready:'Book Club Night',card:'The bowl',hands:'Take a side',pass:'Read it back',
  menu:'Club night',cover:'Card covered',safe:'Just questions',error:'Let’s try again',closed:'The bowl is closed',
- unlock:'Your phone',returns:'Back to you',waiting:'One moment',saved:'Tucked away',withdrawn:'Taken out'
+ unlock:'Your phone',returns:'Back to you',waiting:'One moment',saved:'Tucked away',withdrawn:'Taken out',moved:'A new bowl'
 };
 export function view(v:NightView){
  const day=v.date.toLocaleDateString('en-US',{weekday:'long'});
@@ -64,7 +65,7 @@ export function view(v:NightView){
   <img src="${appAsset('img/wordmark-320.webp')}" alt="Bookish">
   <button data-play="menu" aria-label="Club night options"><svg viewBox="0 0 32 12" width="26" aria-hidden="true"><circle cx="5" cy="6" r="2"/><circle cx="16" cy="6" r="2"/><circle cx="27" cy="6" r="2"/></svg></button></div>
   ${s==='ready'?`<div class="cn-scene"><span>${when}</span></div><h1 tabindex="-1">${h}</h1><p class="cn-book">${esc(v.title)}</p>`:
-  `<div class="cn-heading"><div><small>${s==='write'?day+' &nbsp; / &nbsp; '+esc(v.club):'Book Club Night'}</small><h1 tabindex="-1">${h}</h1></div>${art(pose)}</div>`}`;
+  `<div class="cn-heading"><div><small>${s==='write'?day+' &nbsp; / &nbsp; '+esc(v.club):'Book Club Night'}</small><h1 tabindex="-1">${h}</h1></div>${bust(pose)}</div>`}`;
  const paper=(body:string,kind='')=>`<div class="cn-paper ${kind}">${body}</div>`;
  const quote=(body:string)=>`<p class="cn-quote${body.length>100?' cn-long':''}">${esc(body)}</p>`;
  const safe=btn('safe','Just questions','soft');
@@ -90,10 +91,10 @@ export function view(v:NightView){
     '<p>Who almost went the other way?</p>'+btn('more','Next question','pink')+btn('pass','Pass the bookmark');break;
   case 'pass':
    content=paper(v.safe?quote(titles[v.question%titles.length]):
-    v.body?`<div class="cn-by"><span>${icon('heart')}</span><h2>${esc(v.name)}<strong>Page ${esc(v.page)}</strong></h2></div>${quote(v.body)}<strong>Then and now</strong>`:
+    v.body?`<div class="cn-by">${stitch}<h2>${esc(v.name)}<strong>Page ${esc(v.page)}</strong></h2></div>${quote(v.body)}<strong>Then and now</strong>`:
     quote(v.turn?memories[(v.turn-1)%memories.length]:'Tell us one moment you loved.'),'cn-mark')+
     `<h2>${v.safe?'Who gets it?':v.body?'Still feel that way?':'What stuck with you?'}</h2>
-     <p>${v.safe?'Pass the phone. A title and a reason, with no spoilers.':'Pass the phone. Share a memory, or pass.'}</p>`+
+     <p>${v.safe?'Pass the phone. A title and a reason, with no spoilers.':v.body?'Pass the phone. Pick a bookmark, or tell us one moment you loved.':'Pass the phone. Share a memory, or pass.'}</p>`+
      (!v.safe&&v.body?btn('pass','Another bookmark'):'')+btn('around','Pass it on','pink')+btn('end','End club night');break;
   case 'menu':
    content=paper(btn('resume',v.writing?'Back to writing':'Back to play','green')+safe+(v.reporting?btn('report','Report privately and skip')+btn('block','Block future bowl cards and stop draws') :'')+(v.writing?'':btn('end','End club night')));break;
@@ -110,9 +111,15 @@ export function view(v:NightView){
     content=paper('<h2>'+(v.writing?'Couldn’t confirm your take. Your edits are still here.':'Couldn’t load your bookmarks.')+'</h2>'+btn(v.writing?'resume':'pass','Retry','green')+safe);
     break;
    }
-   const message={safe:'Leave the bowl closed. These questions are safe before you finish.',cover:'Take the phone back, then check who’s playing again.',error:'We couldn’t check the table. Your cards stay covered.',closed:'Writing has ended. You can still play without spoilers.',saved:'Only you can see your save until club night.',withdrawn:'Your spot is empty again.'}[s];
-   content=paper('<h2>'+message+'</h2>'+problem+(s==='saved'||s==='withdrawn'?btn('back','Back to Club','green'):btn('resume',s==='cover'?'Resume privately':'Check again','green'))+safe);
+   const none=v.alone?'There’s no bowl yet.':v.hasBook?'There’s no bowl for you on this night.':'There’s no bowl yet.';
+   const message={safe:v.early?none:'Leave the bowl closed. These questions are safe before you finish.',cover:'Take the phone back, then check who’s playing again.',error:'We couldn’t check the table. Your cards stay covered.',closed:'Writing has ended. You can still play without spoilers.',saved:'Only you can see your save until club night.',withdrawn:'Your spot is empty again.',moved:'Club night changed, so there’s a new bowl.'}[s];
+   const saved=' Saved a take? Look in My returned takes.';
+   const detail=s==='moved'?'Nothing carries over. Go back to Meet and open it again to write or play.'+saved:
+    s!=='safe'||!v.early?'':v.alone?`Invite a friend${v.hasBook?'':' and pick a book'}. Once they join, set a new time, and you can both write.`:
+    !v.hasBook?'Your club needs a book first. Once there’s one, '+(v.host?'set':'ask your host to set')+' a new time, and everyone in the club can write.':
+    (v.host?'Pick':'Ask your host to pick')+' a new time, and everyone in the club can write.'+saved;
+   content=paper('<h2>'+message+'</h2>'+(detail?`<p>${detail}</p>`:'')+problem+(s==='moved'?btn('back','Back to Meet','green'):s==='saved'||s==='withdrawn'?btn('back','Back to Club','green'):btn('resume',s==='cover'?'Resume privately':s==='closed'?'Go to the table':'Check again','green'))+safe);
   }
  }
- return `<div class="cn-page cn-${s}-page">${header}${content}${['hands','pass','card','write','waiting','returns'].includes(s)?btn('safe','Just questions'):''}</div>`;
+ return `<div class="cn-page cn-${s}-page">${header}${content}${s==='card'||s==='waiting'||s==='hands'&&!v.safe?btn('safe','Just questions'):''}</div>`;
 }

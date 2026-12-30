@@ -73,3 +73,5 @@ export function icon(name:string):string { if(name==='spark')return '<span class
 export function spot(name:string,size=32):string { if(name==='tea')return `<span class="spot-art" aria-hidden="true" style="--art-size:${Math.min(120,Math.max(16,size))}px"><img src="${appAsset('v3/tea-cup.png')}" alt="" width="${size}" height="${size}"></span>`;return `<span class="spot-art" aria-hidden="true" style="--art-size:${Math.min(120,Math.max(16,size))}px">${spots[name]||spots.openbook}</span>`; }
 /** Approved cutout, decorative so it does not repeat the nearby heading. */
 export function art(name:string,className=''):string { if(name.startsWith('b-'))name=name.slice(2);if(name==='crown')name='wave';return `<img class="lunair ${esc(className)}" src="${appAsset(`art/${encodeURIComponent(name)}.webp`)}" alt="" width="320" height="320">`; }
+// The head-and-shoulders cut, with its paper edge already drawn on. For a sticker that sits on a card.
+export function bust(name:string):string { return `<img class="bust bust-${esc(name)}" src="${appAsset(`art/b-${encodeURIComponent(name)}.webp`)}" alt="">`; }

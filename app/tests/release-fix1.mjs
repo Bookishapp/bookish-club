@@ -37,10 +37,10 @@ for(const platform of ['web','android','ios'])for(const role of ['member','host'
  await x.click('#account-settings');assert.equal(!!x.w.document.querySelector('#widgets'),platform==='ios'&&role==='member','Only iOS members have the Widgets settings row');
  if(role==='host')assert.ok(x.w.document.querySelector('#club-privacy'),'Hosts retain Club privacy on every platform');
 });
-for(const platform of ['ios','android'])for(const kind of ['meeting','take','vote'])test(`${platform} ${kind} card share has relevant public metadata`,async t=>{
+for(const platform of ['ios','android'])for(const kind of ['meeting','vote'])test(`${platform} ${kind} card share has relevant public metadata`,async t=>{
  const x=await launch(platform,'host');t.after(()=>x.dom.window.close());
- await x.click(`[data-room-tab=${kind==='meeting'?'meet':kind==='vote'?'votes':'tea'}]`);await x.click(`[data-card-kind=${kind}]`);assert.equal(!!x.w.document.querySelector('#send-imessage-card'),platform==='ios');await x.click('#send-message-card');
- const expected={meeting:['Bookish club night','Open Bookish to RSVP and see the bring list.','Share club night'],take:['The Tea on Bookish','A sealed book take is waiting in Bookish.','Share a sealed take'],vote:['Our next read on Bookish','Open Bookish to choose our next book.','Share a book vote']}[kind];
+ await x.click(`[data-room-tab=${kind==='meeting'?'meet':'votes'}]`);await x.click(`[data-card-kind=${kind}]`);assert.equal(!!x.w.document.querySelector('#send-imessage-card'),platform==='ios');await x.click('#send-message-card');
+ const expected={meeting:['Bookish club night','Open Bookish to RSVP and see the bring list.','Share club night'],vote:['Our next read on Bookish','Open Bookish to choose our next book.','Share a book vote']}[kind];
  assert.deepEqual([x.shares[0].title,x.shares[0].text,x.shares[0].dialogTitle],expected);
  assert.ok(x.shares[0].url.startsWith(`https://meetbookish.com/app/#message=${kind}/`));
  assert.equal(x.cards.length,0);
@@ -50,6 +50,13 @@ for(const platform of ['ios','android'])for(const kind of ['meeting','take','vot
   assert.equal(x.shares.length,1);
  }
  assert.ok(!JSON.stringify(x.shares).includes('neighborhood library'),'Private meeting locations stay in Bookish');
+});
+test('A signed bookmark has no share button, card, or link out of the club',async t=>{
+ const x=await launch('ios','host');t.after(()=>x.dom.window.close());
+ await x.click('[data-room-tab=tea]');assert.ok(x.el('.bookmark-note'));
+ assert.equal(x.w.document.querySelector('[data-card-kind=take]'),null);
+ await x.ui.openMessage('bookish://message/take/70000000-0000-4000-8000-000000000001');
+ assert.ok(x.notices.some(s=>/unavailable/i.test(s)));assert.equal(x.shares.length+x.cards.length,0);
 });
 for(const error of [new Error('Share canceled'),new Error('Sharing failed')])test(`Android chooser outcome: ${error.message}`,async t=>{
  const x=await launch('android','host');t.after(()=>x.dom.window.close());
@@ -88,7 +95,7 @@ test('A panel link with two clubs asks which one, then goes to the right tab',as
 });
 test('A panel link loads the club again and shows a new winner before moving on',async t=>{
  const x=await launch('ios');t.after(()=>x.dom.window.close());
- x.setTweak((url,data)=>{if(url.endsWith('bookish_club_home'))data.votes=data.votes.map(v=>({...v,id:'50000000-0000-4000-8000-0000000000fe',status:'closed'}));if(url.endsWith('bookish_notifications'))throw Error('Notifications are down');return data;});
+ x.setTweak((url,data)=>{if(url.endsWith('bookish_club_home'))data.votes=data.votes.map(v=>({...v,id:'50000000-0000-4000-8000-0000000000fe',status:'closed'}));if(url.endsWith('bookish_club_notices'))throw Error('Notifications are down');return data;});
  await x.ui.openMessage('bookish://widget/meeting');await settle();
  x.el('.winner-moment');await x.click('#moment-continue');await settle();
  assert.equal(x.el('[data-room-tab=meet]').getAttribute('aria-pressed'),'true');

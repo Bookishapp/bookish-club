@@ -118,7 +118,8 @@ export function bookCover(id?:string,title='',className='',metadata?:CoverInfo,r
  const name=book?.t||title||(offline?bundled[key]:entry?.[2])||'Book cover unavailable';
   const remote=metadata?.cover_url&&/^https:\/\/covers\.openlibrary\.org\/b\/id\/[0-9]+-[SML]\.(?:jpg|webp)(?:\?default=false)?$/.test(metadata.cover_url)?metadata.cover_url:null;
   const local=offline?appAsset(`covers/${key}.jpg`):null;
-  const source=remote||libraryCover(entry?.[1])||local||libraryCover(metadata?.cover_id)
+  // The hand-matched edition wins over whichever scan the catalog happened to keep.
+  const source=libraryCover(entry?.[1])||remote||local||libraryCover(metadata?.cover_id)
     ||googleBookCover(book?.cover)||libraryCover(book?.c)||libraryCover(workCovers.get(key));
   const fallback=local&&source!==local?` data-offline-cover="${esc(local)}"`:'';
 

@@ -212,7 +212,9 @@ assert.equal(passwordAPI.calls.find(c=>c.body.action==='password').body.password
 input(p,'#account-terms [name=display_name]','Alex');p.document.querySelector('[name=adult]').checked=true;p.document.querySelector('[name=terms]').checked=true;submit(p,'#account-terms');await until(()=>!p.document.querySelector('#detail').open);
 click(p,'#create-club');await until(()=>p.document.querySelector('#account-create'));
 input(p,'#account-create [name=name]','The Saturday Chapter');input(p,'#account-create [name=city]','Chicago');input(p,'#account-create [name=state]','IL');input(p,'#account-create [name=visibility]','hidden','change');submit(p,'#account-create');await until(()=>p.document.querySelector('[data-community=started] #moment-continue'));click(p,'#moment-continue');await until(()=>p.document.querySelector('.room-tabs'));
-assert.equal(p.document.querySelector('#detail-title').textContent,'The Saturday Chapter');
+assert.equal(p.document.querySelector('#detail-title').textContent,'The Midnight Library','A club that is reading opens on its bookmarks');
+click(p,'[data-room-tab=home]');await until(()=>p.document.querySelector('.reading-book'));
+assert.equal(p.document.querySelector('#detail-title').textContent.trim(),'The Saturday Chapter');
 click(p,'[data-room-tab=manage]');await until(()=>p.document.querySelector('#room-visibility'));
 assert.ok(p.document.querySelector('#room-city'),'Host can correct club city before publishing');
 input(p,'#room-city [name=city]','Madison');input(p,'#room-city [name=state]','WI');const oldCityForm=p.document.querySelector('#room-city');submit(p,'#room-city');await until(()=>!oldCityForm.isConnected&&p.document.querySelector('#room-city [name=city]')?.value==='Madison');

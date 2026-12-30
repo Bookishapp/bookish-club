@@ -4,12 +4,12 @@ import assert from 'node:assert/strict';
 import {fixture,host,reader,other} from './helpers/tea-db.mjs';
 const migrate=async f=>{for(const n of (await readdir('supabase/migrations')).filter(n=>n.endsWith('.sql')).sort())await f.db.exec(await readFile(`supabase/migrations/${n}`,'utf8'));};
 
-test('bookmark migration reruns without resetting reading consent, signatures, or sips',async()=>{
+test('all migrations rerun without resetting reading consent, backups, or claims',async()=>{
  const f=await fixture();try{
   await f.rpc(reader,'bookish_share_reading',[f.club,true]);
   await f.rpc(reader,'bookish_reminder_preferences',[f.club,false]);
-  await f.rpc(other,'bookish_log_page',[f.club,'fourth-wing',1]);const take=await f.bookmark(reader,'Keep my sip',1);await f.rpc(other,'bookish_sip',[take.id,true]);
-  await f.db.exec(await readFile('supabase/migrations/20261231000100_bookish_bookmarks.sql','utf8'));
+  const take=await f.post(reader,'Keep my sip',0);await f.rpc(other,'bookish_sip',[take.id,true]);
+  await migrate(f);
   assert.equal((await f.rpc(reader,'bookish_reading_together',[f.club])).sharing,true);
   assert.equal((await f.q('select meeting_reminders from bookish_members where club_id=$1 and user_id=$2',[f.club,reader]))[0].meeting_reminders,false);
   assert.equal((await f.feed(other)).find(t=>t.id===take.id).sips,1);
@@ -41,15 +41,14 @@ test('legacy backup preserves original names, chapter markers, hides, and reacti
  }finally{await f.db.close();}
 });
 
-test('voluntary departure preserves signed bookmarks, while banned authors remain hidden',async()=>{
+test('voluntary departure keeps anonymous Tea visible, while banned authors remain hidden',async()=>{
  const f=await fixture();try{
-  await f.rpc(other,'bookish_log_page',[f.club,'fourth-wing',1]);
-  const a=await f.bookmark(reader,'A departing reader thought',1);await f.bookmark(reader,'Another thought',1);
+  const a=await f.post(reader,'A departing reader thought',0);await f.post(reader,'Another thought',0);
   const before=await f.feed(other);
   // The current API has no leave RPC. Deleting membership is the voluntary leave transition.
   await f.q('delete from bookish_members where club_id=$1 and user_id=$2',[f.club,reader]);
   assert.deepEqual(await f.feed(other),before);
-  await assert.rejects(f.rpc(other,'bookish_message_card',['take',a.id]),/unavailable/);
+  assert.equal((await f.rpc(other,'bookish_message_card',['take',a.id])).label,'Anonymous');
   await assert.rejects(f.feed(reader),/member|join|club/i);
   assert.equal((await f.q('select count(*)::int n from bookish_private.take_authors where author_id=$1',[reader]))[0].n,2);
   await f.q('update bookish_profiles set banned_at=now() where id=$1',[reader]);assert.equal((await f.feed(other)).length,0);
@@ -70,7 +69,7 @@ test('hidden bring claimants stay occupied without revealing their user ID or na
 
 test('notification visibility exposes only an owner-scoped public row check',async()=>{
  const f=await fixture();try{
-  await f.rpc(host,'bookish_open_vote',[f.club,new Date(Date.now()+86400000).toISOString(),['fourth-wing','yellowface'],false]);
+  await f.post(reader,'An unsealed notice',0);
   const [n]=await f.rpc(other,'bookish_notifications');assert.ok(n);
   assert.equal(await f.rpc(other,'bookish_notification_visible',[n.id]),true);
   assert.equal(await f.rpc(reader,'bookish_notification_visible',[n.id]),false);
@@ -82,13 +81,13 @@ test('notification visibility exposes only an owner-scoped public row check',asy
 
 test('RPC covers track cover edits without storing a generated book column',async()=>{
  const f=await fixture();try{
-  const take=await f.bookmark(reader,'Cover discussion',1);
+  const take=await f.post(reader,'Cover discussion',0);
   for(const cover of [12345,null]){
    await f.q("update bookish_books set cover_id=$1 where id='fourth-wing'",[cover]);
    const expected=cover===null?null:'https://covers.openlibrary.org/b/id/12345-L.jpg';
    assert.equal((await f.rpc(host,'bookish_reading_together',[f.club])).book.cover_url,expected);
    assert.equal((await f.rpc(host,'bookish_club_home',[f.club])).current_book.cover_url,expected);
-   await assert.rejects(f.rpc(host,'bookish_message_card',['take',take.id]),/unavailable/);
+   assert.equal((await f.rpc(host,'bookish_message_card',['take',take.id])).book.cover_url,expected);
   }
   assert.equal((await f.q("select count(*)::int n from pg_attribute where attrelid='bookish_books'::regclass and attname='cover_url' and attgenerated='s'"))[0].n,0);
  }finally{await f.db.close();}

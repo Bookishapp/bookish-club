@@ -4,12 +4,12 @@ import {fixture,host,reader,other,outside} from './helpers/tea-db.mjs';
 let f;before(async()=>{f=await fixture();});after(()=>f?.db.close());
 const library=u=>f.rpc(u,'bookish_library',[f.club]);
 const rate=(u,hearts=4,take='',anonymous=true)=>f.rpc(u,'bookish_rate_book',[f.club,'fourth-wing',hearts,take,anonymous]);
-test('ratings persist once per member and book, with private text under both legacy choices',async()=>{
+test('ratings persist once per member and book, with an explicit attribution choice',async()=>{
  for(const hearts of [0,6,null])await assert.rejects(rate(reader,hearts),/heart|choose/i);
  await assert.rejects(rate(reader,4,'x',null),/attribution|anonymous|choose/i);
  await assert.rejects(rate(reader,4,'x'.repeat(281)),/280/i);
  await assert.rejects(rate(reader,4,'Email me at hello@example.com'),/personal|book/i);
- const row=await rate(reader,4,'A lovely book',true);assert.deepEqual(row.my_rating,{hearts:4,take:'A lovely book',anonymous:true,private:true});
+ const row=await rate(reader,4,'A lovely book',true);assert.deepEqual(row.my_rating,{hearts:4,take:'A lovely book',anonymous:true});
  assert.equal((await library(reader)).books[0].my_rating.hearts,4);
  await rate(reader,5,'An updated thought',false);assert.equal((await library(reader)).books[0].my_rating.hearts,5);
  assert.equal((await f.q('select count(*)::int n from bookish_private.book_ratings where user_id=$1',[reader]))[0].n,1);
@@ -24,9 +24,9 @@ test('only members can use library APIs, anonymous and raw data access are denie
 test('shelf keeps current and historical books, returns only own score, and protects small aggregates',async()=>{
  let shelf=await library(host);assert.equal(shelf.books[0].mean_hearts,null);assert.equal(shelf.books[0].my_rating,null);assert.equal(shelf.books[0].favorite_take,null);
  await f.rpc(host,'bookish_finish_book',[f.club,'fourth-wing']);await f.rpc(host,'bookish_set_current_book',[f.club,'yellowface']);
- shelf=await library(host);assert.equal(shelf.books[0].book.id,'yellowface');const old=shelf.books.find(b=>b.book.id==='fourth-wing');assert.equal(old.status,'finished');assert.equal(old.favorite_take,null);
+ shelf=await library(host);assert.equal(shelf.books[0].book.id,'yellowface');const old=shelf.books.find(b=>b.book.id==='fourth-wing');assert.equal(old.status,'finished');assert.equal(old.favorite_take.body,'An updated thought');assert.equal(old.favorite_take.attribution,'Reader');
  const serialized=JSON.stringify(shelf);assert.ok(!serialized.includes(reader));assert.ok(!serialized.includes('user_id'));assert.ok(!serialized.includes('"hearts":5'));
- await rate(reader,4,'An anonymous thought',true);assert.equal((await library(host)).books.find(b=>b.book.id==='fourth-wing').favorite_take,null);
+ await rate(reader,4,'An anonymous thought',true);assert.equal((await library(host)).books.find(b=>b.book.id==='fourth-wing').favorite_take.attribution,'Anonymous');
 });
 test('blocked, banned, and departed members cannot surface shelf takes',async()=>{
  await f.rpc(host,'bookish_content_action',['member',reader,'block',null]);assert.equal((await library(host)).books.find(b=>b.book.id==='fourth-wing').favorite_take,null);
@@ -35,12 +35,22 @@ test('blocked, banned, and departed members cannot surface shelf takes',async()=
  await f.q('update bookish_profiles set banned_at=null where id=$1',[reader]);await f.q('delete from bookish_members where club_id=$1 and user_id=$2',[f.club,reader]);assert.equal((await library(host)).books.find(b=>b.book.id==='fourth-wing').favorite_take,null);
  await f.q("insert into bookish_members(club_id,user_id) values($1,$2)",[f.club,reader]);
 });
-test('a private rating cannot be targeted through a cached ID',async()=>{
- const row=await rate(reader,5,'A shelf thought',true);
- assert.equal(row.favorite_take,null);
- const [old]=await f.q('select public_id from bookish_private.book_ratings where user_id=$1',[reader]);
- for(const action of ['report','hide','block'])await assert.rejects(f.rpc(host,'bookish_rating_action',[old.public_id,action,'Review']),/unavailable/);
+test('rating take safety actions stay scoped and support moderation without exposing authors',async()=>{
+ const row=await rate(reader,4,'A shelf thought',true);const tid=row.favorite_take.id;
+ await assert.rejects(f.rpc(outside,'bookish_rating_action',[tid,'block',null]),/join|club|member/i);
+ await f.rpc(host,'bookish_rating_action',[tid,'report','Please review this take']);
  assert.equal((await library(host)).books.find(b=>b.book.id==='fourth-wing').favorite_take,null);
+ let report;await f.db.exec('set role service_role');try{report=(await f.q("select * from public.bookish_content_report_queue() where kind='rating'",[]))[0];}finally{await f.db.exec('reset role');}
+ assert.ok(report);assert.ok(!JSON.stringify(report).includes(reader));
+ await f.service('bookish_review_content',[report.id,'hide','Safety reviewer','Reviewed the reported shelf take.']);
+ assert.equal((await library(other)).books.find(b=>b.book.id==='fourth-wing').favorite_take,null);
+ // Updating a moderated take preserves its identity and cannot escape removal.
+ await rate(reader,4,'An edited shelf thought',true);assert.equal((await library(other)).books.find(b=>b.book.id==='fourth-wing').favorite_take,null);
+ await f.q("delete from bookish_private.content_removals where kind='rating'",[]);
+ await f.q("delete from bookish_private.content_hides where kind='rating'",[]);
+ await f.rpc(host,'bookish_rating_action',[tid,'block',null]);
+ await rate(reader,5,'A later thought',true);assert.equal((await library(host)).books.find(b=>b.book.id==='fourth-wing').favorite_take,null);
+ await f.q('delete from bookish_private.actor_blocks');await f.q("delete from bookish_private.content_hides where kind='rating'");
 });
 test('recommendations are honestly empty without established independent rating cohorts',async()=>{
  assert.deepEqual(await f.rpc(host,'bookish_recommendations',[f.club]),[]);
@@ -80,8 +90,8 @@ test('recommendations use opted-in ratings from three independent established cl
 test('profile deletion cascades rating text and attribution data',async()=>{
  await f.q('delete from auth.users where id=$1',[reader]);assert.equal((await f.q('select count(*)::int n from bookish_private.book_ratings where user_id=$1',[reader]))[0].n,0);
 });
-test('pre-upgrade: blocking an anonymous rating cannot identify its author through named roster changes',async()=>{
- const g=await fixture({beforeBookmarks:true});try{
+test('blocking an anonymous rating cannot identify its author through named roster changes',async()=>{
+ const g=await fixture();try{
   await g.rpc(host,'bookish_finish_book',[g.club,'fourth-wing']);
   const rating=await g.rpc(reader,'bookish_rate_book',[g.club,'fourth-wing',4,'An opaque thought',true]);
   await g.rpc(host,'bookish_set_current_book',[g.club,'iron-flame']);await g.rpc(host,'bookish_finish_book',[g.club,'iron-flame']);
@@ -98,8 +108,8 @@ test('pre-upgrade: blocking an anonymous rating cannot identify its author throu
   assert.deepEqual((await g.rpc(host,'bookish_club_home',[g.club])).members,before);
  }finally{await g.db.close();}
 });
-test('pre-upgrade: attribution switches rotate the public take identifier while moderation continues to apply',async()=>{
- const g=await fixture({beforeBookmarks:true});try{
+test('attribution switches rotate the public take identifier while moderation continues to apply',async()=>{
+ const g=await fixture();try{
   await g.rpc(host,'bookish_finish_book',[g.club,'fourth-wing']);
   const named=await g.rpc(reader,'bookish_rate_book',[g.club,'fourth-wing',4,'A signed thought',false]);
   const anon=await g.rpc(reader,'bookish_rate_book',[g.club,'fourth-wing',4,'An anonymous thought',true]);
@@ -113,8 +123,8 @@ test('pre-upgrade: attribution switches rotate the public take identifier while 
   assert.equal((await g.rpc(other,'bookish_library',[g.club])).books[0].favorite_take,null);
  }finally{await g.db.close();}
 });
-test('pre-upgrade: only the scoped service queue can inspect reported rating text, without author mappings',async()=>{
- const g=await fixture({beforeBookmarks:true});try{
+test('only the scoped service queue can inspect reported rating text, without author mappings',async()=>{
+ const g=await fixture();try{
   await g.rpc(host,'bookish_finish_book',[g.club,'fourth-wing']);
   const rating=await g.rpc(reader,'bookish_rate_book',[g.club,'fourth-wing',4,'A reportable book thought',true]);
   await g.rpc(host,'bookish_rating_action',[rating.favorite_take.id,'report','Review this text']);

@@ -47,23 +47,23 @@ export function createV3FixtureAPI({role='host',member=true,accepted=false}={}){
   if(rpc==='bookish_vote_tally')return voteOptions;
   if(rpc==='bookish_my_vote')return choice;
   if(rpc==='bookish_cast_ballot'){choice=body.p_option;return null;}
-  if(rpc==='bookish_reading_together')return{book:currentBook,my_page:myPage,my_finished:false,my_did_not_finish:false,sharing,meeting_mark:260,members:members.map((m,i)=>({user_id:m.user_id,display_name:m.display_name,page:[340,130,410,myPage,55,260][i],chapter:[48,18,58,34,8,36][i],finished:false}))};
-  if(rpc==='bookish_tea_feed')return takes.filter(t=>!t.sealed&&t.page<=myPage&&t.parent_id===(body.p_parent||null)).map(t=>({signed_name:'Iris',...t}));
-  if(rpc==='bookish_sip'){const t=takes.find(t=>t.id===body.p_take);if(t){t.sipped=body.p_sip;t.sips+=body.p_sip?1:-1;}return null;}
+  if(rpc==='bookish_bookmark_place')return{book:currentBook,my_page:myPage,my_finished:false,my_did_not_finish:false,sharing,meeting_mark:260,members:members.map((m,i)=>({user_id:m.user_id,display_name:m.display_name,page:[340,130,410,myPage,55,260][i],chapter:[48,18,58,34,8,36][i],finished:false}))};
+  if(rpc==='bookish_bookmarks')return takes.filter(t=>!t.sealed&&t.page<=myPage&&t.parent_id===(body.p_parent||null)).map(t=>({signed_name:'Iris',...t}));
+  if(rpc==='bookish_sip_bookmark'){const t=takes.find(t=>t.id===body.p_take);if(t){t.sipped=body.p_sip;t.sips+=body.p_sip?1:-1;}return null;}
   if(rpc==='bookish_leave_bookmark'){takes.unshift({signed_name:body.p_name,id:takeID(20),parent_id:body.p_parent,body:body.p_body,page:body.p_page,did_not_finish:body.p_dnf,sealed:false,sips:0,sipped:false,reply_count:0,created_at:'2026-10-21T16:41:00Z'});return takeID(20);}
   if(rpc==='bookish_log_bookmark_page'){myPage=body.p_page;return ids.one;}
   if(rpc==='bookish_share_reading'){sharing=body.p_share;return null;}
   if(rpc==='bookish_meeting_detail')return{...meeting,counts:{yes:4,maybe:1,cant:0},my_rsvp:rsvp,bring_items:bring};
   if(rpc==='bookish_rsvp'){rsvp=body.p_response;return null;}
-  if(rpc==='bookish_notifications')return notices;
+  if(rpc==='bookish_club_notices')return notices;
   if(rpc==='bookish_mark_notifications_read'){for(const n of notices)if(!body.p_id||n.id===body.p_id)n.read_at='2026-10-21T16:41:00Z';return null;}
   if(rpc==='bookish_reminder_preferences'){reminders=body.p_enabled;return null;}
   if(pathname.includes('/bookish_members'))return[{meeting_reminders:reminders}];
   if(rpc==='bookish_set_visibility'){visibility=body.p_visibility;return null;}
   if(rpc==='bookish_rotate_invite')return'ANNOTATE42';
-  if(rpc==='bookish_host_reports')return[];
+  if(rpc==='bookish_bookmark_reports')return[];
   if(rpc==='bookish_club_detail')return{...fixtureClub,club_id:ids.club};
-  if(rpc==='bookish_library')return{club:fixtureClub,books:ratings};
+  if(rpc==='bookish_shelf')return{club:fixtureClub,books:ratings};
   if(rpc==='bookish_recommendations')return recommendations;
   if(rpc==='bookish_rate_privately'){const row=ratings.find(r=>r.book.id===body.p_book);if(row)row.my_rating={hearts:body.p_hearts,take:body.p_take,anonymous:true,private:true};return row;}
   if(rpc==='bookish_rating_action')return null;

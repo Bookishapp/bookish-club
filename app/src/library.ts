@@ -1,5 +1,5 @@
 // Transport unwraps RPC data and throws on backend errors. No raw rating reads.
-export type LibraryRPC = (name:'bookish_library'|'bookish_rate_privately'|'bookish_recommendations'|'bookish_rating_action',args:Record<string,unknown>)=>Promise<unknown>;
+export type LibraryRPC = (name:'bookish_shelf'|'bookish_rate_privately'|'bookish_recommendations'|'bookish_rating_action',args:Record<string,unknown>)=>Promise<unknown>;
 export type LibraryBook = {id:string;title:string;authors:string[];coverId:number|null;coverUrl:string|null;moods:string[]};
 export type BookRating = {hearts:number;take:string};
 export type ShelfBook = {
@@ -35,7 +35,7 @@ function parseShelfBook(value:unknown):ShelfBook{
  return {book:parseBook(r.book),status:r.status,startedAt:nullableString(r.started_at),finishedAt:nullableString(r.finished_at),meanHearts,ratedCount,memberCount,myRating:r.my_rating===null?null:parseRating(r.my_rating),favoriteTake};
 }
 export async function loadLibrary(rpc:LibraryRPC,clubId:string):Promise<ClubLibrary>{
- try{if(!uuid(clubId))throw Error();const data=object(await rpc('bookish_library',{p_club:clubId}));const club=object(data.club);if(club.id!==clubId||!Array.isArray(data.books))throw Error();const books=data.books.map(parseShelfBook);if(new Set(books.map(b=>b.book.id)).size!==books.length)throw Error();return {club:{id:clubId,name:nonempty(club.name),createdAt:nonempty(club.created_at)},books};}catch{throw unavailable();}
+ try{if(!uuid(clubId))throw Error();const data=object(await rpc('bookish_shelf',{p_club:clubId}));const club=object(data.club);if(club.id!==clubId||!Array.isArray(data.books))throw Error();const books=data.books.map(parseShelfBook);if(new Set(books.map(b=>b.book.id)).size!==books.length)throw Error();return {club:{id:clubId,name:nonempty(club.name),createdAt:nonempty(club.created_at)},books};}catch{throw unavailable();}
 }
 export async function saveBookRating(rpc:LibraryRPC,clubId:string,bookId:string,rating:BookRating):Promise<ShelfBook>{
  if(!uuid(clubId)||!bookId.trim()||!Number.isInteger(rating.hearts)||rating.hearts<1||rating.hearts>5)throw new Error('Choose 1 to 5 stars for your rating.');

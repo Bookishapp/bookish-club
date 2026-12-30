@@ -12,7 +12,20 @@ const reasons = new Set([
  'Choose a shelf for this book.',
 ]);
 
+// A bookmark that can't be posted has to say what to change.
+const bookmarkReasons = new Map([
+ ['Spill about the book, never personal information or the club.','Keep it about the book. Leave out friends’ names and contact details.'],
+ ['Let this sip settle for a moment.','That’s a lot of bookmarks at once. Wait a minute, then post this one.'],
+ ['Check your display name and try again.','Your name changed. Close this club, open it again, then post.'],
+ ['Choose a page in this book.','Choose a page in this book.'],
+ ['This conversation is unavailable or sealed.','This conversation isn’t open to you right now. Your words are still here.'],
+ ['This conversation is unavailable.','This isn’t in your bookmarks anymore. Go back to Bookmarks to see what’s there.'],
+ ['Start a fresh take.','This conversation is full. Leave a new bookmark instead.'],
+ ['Update Bookish to leave a bookmark under your name.','Update Bookish to leave a bookmark under your name.'],
+]);
+
 export function clubError(status:number, message:unknown):string {
+ if (typeof message==='string' && bookmarkReasons.has(message)) return bookmarkReasons.get(message)!;
  if (typeof message==='string' && reasons.has(message)) return message;
  if (message==='Choose valid book metadata.' || message==='Choose valid book pages, year, and cover metadata.')
   return 'Check the book details or add it by title and author.';

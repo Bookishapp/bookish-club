@@ -32,7 +32,7 @@ function rig(mode='ready'){
  for(const key of ['document','window','Element','HTMLInputElement','localStorage'])globalThis[key]=w[key];
  w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
  w.HTMLDialogElement.prototype.close=function(){this.open=false;};
- const calls=[];
+ const calls=[],server={bowl:'bowl-1',pair:mode==='pair'};
  const client={user:{id:'user'},async rpc(name,p){
   calls.push([name,p]);
   if(name==='bookish_my_bookmarks'){
@@ -43,10 +43,11 @@ function rig(mode='ready'){
   }
   if(mode==='offline')throw Error('offline');
   switch(p.p_action){
-   case 'status':return {state:mode==='write'?'write':'ready',starts:mode==='write'?future.meetings[0].starts_at:date.toISOString(),book:'book',pair:mode==='pair'};
+   case 'status':return {state:mode==='write'?'write':'ready',starts:mode==='write'?future.meetings[0].starts_at:date.toISOString(),book:'book',pair:server.pair,bowl:server.bowl};
    case 'mine':return {state:'write',body:'Draft only'};
-   case 'save':return {state:'saved'};
-   case 'draw':case 'next':return {state:'card',ref:'ref',body:'A private card',signature:mode==='pair'?'Cleo':undefined};
+   case 'save':case 'withdraw':return {state:p.p_bowl===server.bowl?'saved':'moved'};
+   case 'draw':if(p.p_bowl!==server.bowl)return {state:'moved'};/* falls through */
+   case 'next':return {state:'card',ref:'ref',body:'A private card',signature:mode==='pair'?'Cleo':undefined};
    case 'check':return {state:'playing'};
    case 'returns':return {state:'returns',lines:['My private note']};
    case 'end':return {state:'closed'};
@@ -58,7 +59,7 @@ function rig(mode='ready'){
  const wait=async s=>{for(let i=0;i<200&&!pick(s);i++)await sleep(10);assert.ok(pick(s),s+' '+w.document.body.textContent);};
  const confirm=async()=>{await wait('input');pick('input').value=pin;click('confirm');};
  const pin=String(100000+Math.floor(Math.random()*900000));
- return {w,client,click,wait,confirm,calls,pick,close:()=>{w.close();for(const key of ['document','window','Element','HTMLInputElement','localStorage'])delete globalThis[key];}};
+ return {w,server,client,click,wait,confirm,calls,pick,close:()=>{w.close();for(const key of ['document','window','Element','HTMLInputElement','localStorage'])delete globalThis[key];}};
 }
 for(const mode of ['normal','empty','missing'])test('play, cover, recheck, hands, and read-back: '+mode,async t=>{
  const r=rig(mode);t.after(r.close);
@@ -74,7 +75,7 @@ for(const mode of ['normal','empty','missing'])test('play, cover, recheck, hands
  const turn=body();click('menu');click('resume');assert.equal(body(),turn);
  click('around');assert.notEqual(body(),turn);
  const next=body();click('menu');click('resume');assert.equal(body(),next);
- const hits=calls.length;click('safe');assert.match(body(),/Would you lend a book full of your notes/);
+ const hits=calls.length;click('menu');click('safe');assert.match(body(),/Would you lend a book full of your notes/);
  click('pass');assert.doesNotMatch(body(),/An old thought|A private card/);
  assert.equal(calls.length,hits);assert.doesNotMatch(JSON.stringify(w.localStorage),/A private card|An old thought/);
  click('end');await confirm();await wait('body:not(:has(dialog))');assert.equal(pick('dialog'),null);
@@ -83,6 +84,11 @@ test('offline goes straight to safe play without a bookmark call',async t=>{
  const r=rig('offline');t.after(r.close);
  openNight(home,r.client,'m');await r.wait('.cn-error-page');r.click('safe');await r.confirm();
  await r.wait('.cn-hands-page');r.click('pass');assert.equal(r.calls.length,1);
+});
+test('closing club night hands the screen back exactly once',async t=>{
+ const r=rig();t.after(r.close);let closed=0;
+ openNight(home,r.client,'m',()=>{},()=>{assert.equal(r.pick('dialog'),null);closed++;});
+ await r.wait('.cn-ready-page');assert.equal(closed,0);r.click('back');assert.equal(closed,1);
 });
 test('a late network response cannot uncover a card',async t=>{
  const r=rig();t.after(r.close);
@@ -98,7 +104,7 @@ test('editing and private returns stay out of shared play',async t=>{
  openNight(future,r.client,'m');await r.wait('textarea');assert.equal(r.pick('textarea').value,'Draft only');
  r.click('save');await r.wait('.cn-saved-page');r.click('back');
  openNight(home,r.client,'returns');assert.doesNotMatch(r.w.document.body.textContent,/My private note/);
- await r.confirm();await r.wait('.cn-returns-page');r.click('safe');
+ await r.confirm();await r.wait('.cn-returns-page');r.click('menu');r.click('safe');
  assert.doesNotMatch(r.w.document.body.textContent,/My private note/);
 });
 test('writing survives menu, background, and failed save only within the same account',async t=>{
@@ -147,18 +153,9 @@ test('controller to PGlite, including own signed bookmark contract and private e
  const cwd=process.cwd();
  process.chdir(new URL('../../',import.meta.url).pathname);
  const f=await fixture().finally(()=>process.chdir(cwd));t.after(()=>f.db.close());
- if(process.env.BOOKMARK_MIGRATION){
-  await f.db.exec(readFileSync(process.env.BOOKMARK_MIGRATION,'utf8'));
-  await f.q("update bookish_profiles set display_name='Iris' where id=$1",[reader]);
-  await f.rpc(reader,'bookish_leave_bookmark',[f.club,'fourth-wing','Just mine',210,'Iris',false,null]);
- }else{
-  await f.db.exec(`create table public.test_marks(id uuid default gen_random_uuid(),owner uuid,club uuid,book text,page int,body text,created_at timestamptz default now());
-   create function public.bookish_my_bookmarks(p_club_id uuid,p_book_id text,p_limit int)
-   returns table(id uuid,page int,body text,created_at timestamptz) language sql security definer as $$
-    select id,page,body,created_at from public.test_marks where owner=auth.uid() and club=p_club_id and book=p_book_id limit p_limit
-   $$;`);
-  await f.q("insert into test_marks(owner,club,book,page,body) values ($1,$2,'fourth-wing',210,'Just mine')",[reader,f.club]);
- }
+ // The real bookish_my_bookmarks, whose book ID is text.
+ await f.q("update bookish_profiles set display_name='Iris' where id=$1",[reader]);
+ await f.rpc(reader,'bookish_leave_bookmark',[f.club,'fourth-wing','Just mine',210,'Iris',false,null]);
  const m=await f.rpc(host,'bookish_schedule_meeting',[f.club,new Date(Date.now()+600000).toISOString(),'Friday','Home',null]);
  const r=rig();t.after(r.close);
  const client={user:{id:reader},async rpc(name,p){
@@ -166,7 +163,7 @@ test('controller to PGlite, including own signed bookmark contract and private e
    assert.equal(p.p_book_id,'fourth-wing');assert.equal(p.p_club_id,f.club);
    return f.as(reader,'select * from bookish_my_bookmarks($1,$2,$3)',[p.p_club_id,p.p_book_id,p.p_limit]);
   }
-  return f.rpc(reader,name,[p.p_club,p.p_meeting,p.p_action,p.p_phone,p.p_ref,p.p_body,p.p_consent]);
+  return f.rpc(reader,name,[p.p_club,p.p_meeting,p.p_action,p.p_phone,p.p_ref,p.p_body,p.p_consent,p.p_bowl]);
  }};
  const room=await f.rpc(reader,'bookish_club_home',[f.club]);
  openNight(room,client,m);await r.wait('textarea');
@@ -220,4 +217,61 @@ test('cutoff while in menu discards the draft, and exit does not persist edits',
  t.mock.method(Date,'now',()=>Date.parse(future.meetings[0].starts_at));
  r.click('resume');await r.wait('.cn-closed-page');
  assert.doesNotMatch(r.w.document.body.textContent,/New private thought/);
+});
+
+const gone=/Unsaved|Nobody will know/;
+test('a save for an old bowl is dropped, and signing takes a fresh start',async t=>{
+ const r=rig('write');t.after(r.close);
+ const {server,client,pick,wait,click,calls,w}=r;
+ openNight(future,client,'m');await wait('textarea');
+ pick('textarea').value='Nobody will know it was me';
+ server.bowl='bowl-2';server.pair=true;
+ click('save');await wait('.cn-moved-page');
+ assert.equal(calls.at(-1)[1].p_bowl,'bowl-1','the save names the bowl it was written for');
+ assert.match(w.document.body.textContent,/there’s a new bowl.*Nothing carries over/s);
+ click('menu');click('resume');assert.doesNotMatch(w.document.body.innerHTML,gone);
+ click('back');assert.equal(pick('dialog'),null);
+ openNight(future,client,'m');await wait('textarea');
+ assert.equal(pick('textarea').value,'Draft only');assert.match(w.document.body.textContent,/Save as Iris/);
+ assert.equal(calls.filter(c=>c[1].p_action==='save').length,1,'nothing is sent again by itself');
+ click('save');await wait('.cn-saved-page');assert.equal(calls.at(-1)[1].p_bowl,'bowl-2');
+});
+test('coming back to a new bowl clears the draft, and a stale draw shows no card',async t=>{
+ const r=rig('write');t.after(r.close);
+ const {server,client,pick,wait,click,w}=r;
+ openNight(future,client,'m');await wait('textarea');pick('textarea').value='Unsaved opinion';
+ w.dispatchEvent(new w.Event('blur'));server.bowl='bowl-2';w.dispatchEvent(new w.Event('focus'));
+ await wait('.cn-moved-page');assert.doesNotMatch(w.document.body.innerHTML,gone);
+ const p=rig('ready');t.after(p.close);
+ openNight(home,p.client,'m');await p.wait('.cn-ready-page');p.server.bowl='bowl-2';p.click('draw');await p.confirm();
+ await p.wait('.cn-moved-page');assert.equal(p.pick('.cn-quote'),null);
+});
+test('no bowl for you says something true, whoever is reading',()=>{
+ const text=extra=>view({...initial,screen:'safe',early:true,hasBook:true,...extra}).replace(/<[^>]+>/g,' ');
+ assert.match(text(),/no bowl for you on this night.*Ask your host to pick a new time, and everyone in the club can write.*My returned takes/s);
+ assert.match(text({host:true}),/night\.\s+Pick a new time/);assert.match(text({hasBook:false,host:true}),/Once there’s one, set a new time/);
+ assert.match(text({hasBook:false}),/needs a book first.*ask your host to set a new time/);
+ assert.match(text({alone:true}),/Invite a friend/);
+ for(const extra of [{},{hasBook:false},{alone:true},{alone:true,hasBook:false}])assert.doesNotMatch(text(extra),/when the date was set/);
+ assert.doesNotMatch(view({...initial,screen:'safe'}),/Ask your host/);
+});
+test('a longtime member meets that message on a date from before the update, and after a friend leaves',async t=>{
+ const {fixture,host,reader,other}=await import('../../tests/backend/helpers/tea-db.mjs');
+ const cwd=process.cwd(),root=new URL('../../',import.meta.url).pathname;
+ process.chdir(root);const f=await fixture({beforeBookmarks:true}).finally(()=>process.chdir(cwd));t.after(()=>f.db.close());
+ const r=rig();t.after(r.close);
+ const client={user:{id:reader},rpc:(name,p)=>f.rpc(reader,name,[p.p_club,p.p_meeting,p.p_action,p.p_phone,p.p_ref,p.p_body,p.p_consent,p.p_bowl])};
+ const at=days=>new Date(Date.now()+days*86400000).toISOString();
+ const m=await f.rpc(host,'bookish_schedule_meeting',[f.club,at(2),'Friday','Home',null]);
+ for(const n of ['100_bookish_bookmarks','200_bookish_club_night'])await f.db.exec(readFileSync(root+'supabase/migrations/20261231000'+n+'.sql','utf8'));
+ const tap=async s=>{openNight(await f.rpc(reader,'bookish_club_home',[f.club]),client,m);await r.wait(s);};
+ const told=()=>{const x=r.w.document.body.textContent;assert.match(x,/no bowl for you on this night/);assert.doesNotMatch(x,/was in the club/);r.click('back');};
+ const move=days=>f.rpc(host,'bookish_edit_meeting',[m,at(days),'Friday','Home',null,false]);
+ await tap('.cn-safe-page');told();
+ await move(3);await tap('textarea');r.pick('textarea').value='I was here all along';r.click('save');await r.wait('.cn-saved-page');r.click('back');
+ await f.q('delete from bookish_members where user_id=$1 and club_id=$2',[other,f.club]);
+ await tap('.cn-safe-page');told();
+ openNight(await f.rpc(reader,'bookish_club_home',[f.club]),client,'returns');await r.confirm();await r.wait('.cn-returns-page');
+ assert.match(r.w.document.body.textContent,/I was here all along/);r.click('back');
+ await move(4);await tap('textarea');assert.match(r.w.document.body.textContent,/Save as/);assert.equal(r.pick('textarea').value,'');
 });

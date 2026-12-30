@@ -4,7 +4,7 @@ import type {AccountClient} from './account.ts';
 import './club-night.css';
 
 type Meeting={id:string;starts_at:string;status:string};
-type Home={club:{id:string;name:string};current_book:{id:string;title:string}|null;meetings:Meeting[];members:unknown[]};
+type Home={role?:string;club:{id:string;name:string};current_book:{id:string;title:string}|null;meetings:Meeting[];members:unknown[]};
 type Client=Pick<AccountClient,'rpc'|'user'|'signOut'>;
 const duration=4*3600_000;
 const phoneKey=(user:string)=>'bookish.table.'+user;
@@ -34,7 +34,7 @@ async function pinDigest(pin:string,salt:string){
  return Array.from(new Uint8Array(bytes)).join('.');
 }
 
-export function openNight(home:Home,client:Client,id:string,onSignOut:()=>void=()=>{}){
+export function openNight(home:Home,client:Client,id:string,onSignOut:()=>void=()=>{},onClose:()=>void=()=>{}){
  const user=client.user?.id||'';
  if(!user||document.getElementById('club-night'))return;
  const meeting=home.meetings.find(m=>m.id===id);
@@ -49,6 +49,8 @@ export function openNight(home:Home,client:Client,id:string,onSignOut:()=>void=(
  dialog.id='club-night';dialog.setAttribute('aria-label','Book Club Night');
  document.body.append(dialog);dialog.showModal();
  let screen:Screen='waiting',previous:Screen='ready',pair=false,locked=false,safe=false;
+ // Which bowl this screen is about. A new date or a new book makes a new one.
+ let bowl:string|undefined;
  let ref:string|undefined,question=0,bookmark=0,epoch=0,pending='',pauseUntil=0;
  let deadline=0, timer=0;
  // Drafts and menu snapshots belong only to this account and meeting.
@@ -70,7 +72,7 @@ export function openNight(home:Home,client:Client,id:string,onSignOut:()=>void=(
   screen=next;current=extra;
   if(next!=='menu')snapshot={};
   dialog.innerHTML=view({screen,title,club:home.club.name,name:accountName(),date:new Date(meeting?.starts_at||Date.now()),
-   pair,safe,question,writing,reporting:!!ref&&!safe&&previous==='card',...extra});
+   pair,safe,question,writing,early:!!meeting&&Date.parse(meeting.starts_at)>Date.now(),hasBook:!!home.current_book,alone:home.members.length<2,host:home.role==='host',reporting:!!ref&&!safe&&previous==='card',...extra});
   dialog.scrollTop=0;
   dialog.querySelector('h1')?.focus({preventScroll:true});
  }
@@ -80,7 +82,7 @@ export function openNight(home:Home,client:Client,id:string,onSignOut:()=>void=(
  }
  const rpc=(action:string,body?:string)=>client.rpc('bookish_club_night',{
   p_club:home.club.id,p_meeting:meeting?.id||null,p_action:action,p_phone:device(user),
-  p_ref:ref||null,p_body:body||null,p_consent:['draw','next','check','report','block'].includes(action)
+  p_ref:ref||null,p_body:body||null,p_consent:['draw','next','check','report','block'].includes(action),p_bowl:bowl||null
  });
  function cover(event?:Event){
   if(!dialog.open)return;
@@ -118,6 +120,7 @@ export function openNight(home:Home,client:Client,id:string,onSignOut:()=>void=(
   window.removeEventListener('focus',restore);
   window.removeEventListener('pageshow',restore);
   window.visualViewport?.removeEventListener('resize',resize);
+  onClose();
  }
  function unlock(action:string){
   pending=action;
@@ -232,8 +235,10 @@ export function openNight(home:Home,client:Client,id:string,onSignOut:()=>void=(
    if(!['write','revise'].includes(r.state))forget();
    if(r.state==='returns')return show('returns',{lines:r.lines});
    if(r.state==='write'||r.state==='ready'){
-    if(!meeting||r.book!==home.current_book?.id||Date.parse(r.starts)!==Date.parse(meeting.starts_at)){forget();return show('safe');}
-    pair=r.pair;
+    if(!meeting||r.book!==home.current_book?.id||Date.parse(r.starts)!==Date.parse(meeting.starts_at)){forget();return show('moved');}
+    // Words written for another bowl never carry over, even if the date looks the same.
+    if(bowl&&bowl!==r.bowl){forget();return show('moved');}
+    bowl=r.bowl;pair=r.pair;
     window.clearTimeout(timer);
     if(r.state==='ready'){
      deadline=Date.parse(r.starts)+duration;
@@ -253,7 +258,7 @@ export function openNight(home:Home,client:Client,id:string,onSignOut:()=>void=(
     return show('card',{body:r.body,signature:r.signature});
    }
    if(r.state==='hands'){ref=undefined;locked=true;safe=false;question=0;return show('hands');}
-   if(['saved','withdrawn','closed'].includes(r.state))return show(r.state);
+   if(['saved','withdrawn','closed','moved'].includes(r.state))return show(r.state);
    if(locked)return questionsOnly();
    show('safe');
   }catch{

@@ -1,7 +1,7 @@
 import { esc } from './domain.ts';
 import { spot } from './design.ts';
 export type RPC=(name:string,args?:Record<string,unknown>)=>Promise<any>;
-export interface Take {signed_name:string;id:string;parent_id:string|null;body:string|null;page:number|null;did_not_finish:boolean;sealed:boolean;sips:number;sipped:boolean;reply_count:number;created_at:string}
+export interface Take {mine?:boolean;signed_name:string;id:string;parent_id:string|null;body:string|null;page:number|null;did_not_finish:boolean;sealed:boolean;sips:number;sipped:boolean;reply_count:number;created_at:string}
 export interface Reading {different_edition?:boolean;book:any;my_page:number;my_finished:boolean;my_did_not_finish:boolean;sharing:boolean;meeting_mark:number|null;members:{user_id:string;display_name:string;page:number;finished:boolean}[]}
 export interface ClubNotification {id:string;club_id:string;kind:'new_take'|'vote_opened'|'meeting_reminder'|'join_request';target_id:string;created_at:string;read_at:string|null}
 export const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -16,18 +16,16 @@ export function takePayload(club:string,book:string,body:string,page:number,name
 export function signed(t:Take){
  return t.sealed===false&&!!t.body&&canSign(t.signed_name||'')&&Number.isInteger(t.page)&&(t.page??0)>0;
 }
+// One ribbon, wherever a signed bookmark shows up.
+export const stitch=`<svg class="bookmark-stitch" viewBox="0 0 40 70" aria-hidden="true"><path fill="var(--pink)" d="M0 0H40V70L20 57L0 70Z"/><path fill="none" stroke="var(--wine)" stroke-dasharray="3 3" d="M5 3V57M35 3V57"/><path fill="none" stroke="var(--wine)" stroke-width="2" d="M20 30Q4 15 15 14L20 17Q25 11 29 16Q30 20 20 30Z"/></svg>`;
 export function takeCard(t:Take,name:string,thread=false):string{
  if(!signed(t))return '';
- const id=esc(t.id);
+ const id=esc(t.id),mine=t.mine===true,kind=t.parent_id?'reply':'bookmark';
  return `<article class="bookmark-note" data-take-id="${id}">
   <header>
-   <svg class="bookmark-stitch" viewBox="0 0 40 70" aria-hidden="true">
-    <path fill="var(--pink)" d="M0 0H40V70L20 57L0 70Z"/>
-    <path fill="none" stroke="var(--wine)" stroke-dasharray="3 3" d="M5 3V57M35 3V57"/>
-    <path fill="none" stroke="var(--wine)" stroke-width="2" d="M20 30Q4 15 15 14L20 17Q25 11 29 16Q30 20 20 30Z"/>
-   </svg>
+   ${stitch}
    <div><strong>${esc(t.signed_name)}</strong><small>Page ${t.page}</small></div>
-   <button data-content="${id}" data-kind="take" data-label="Bookmark" aria-label="Report, hide, or block this bookmark">···</button>
+   <button data-content="${id}" data-kind="take" data-mine="${mine}" data-label="${kind==='reply'?'Reply':'Bookmark'}" aria-label="${mine?`Delete my ${kind}`:`Report, hide, or block this ${kind}`}">···</button>
   </header>
   <p>${esc(t.body!)}</p>
   ${thread?'':`<button class="bookmark-action" data-thread="${id}">${t.reply_count?`Read ${t.reply_count} ${t.reply_count===1?'reply':'replies'}`:canSign(name)?`Reply as ${esc(name)}`:'Reply'}</button>`}

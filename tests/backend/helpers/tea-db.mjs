@@ -19,6 +19,10 @@ export async function fixture({migrations=true,beforeBookmarks=false}={}){
  await rpc(host,'bookish_set_current_book',[club,'fourth-wing']);
  const post=(u,body='A thought about the book',page=20,dnf=false,parent=null)=>rpc(u,'bookish_create_take',[club,'fourth-wing',body,page,dnf,parent]);
  const bookmark=(u,body='A thought about the book',page=20,different=false,parent=null)=>rpc(u,'bookish_leave_bookmark',[club,'fourth-wing',body,page,'Reader',different,parent]);
+ // feed is what a phone that hasn't updated reads. marks is what an updated phone reads.
  const feed=(u,parent=null)=>rpc(u,'bookish_tea_feed',[club,'fourth-wing',parent,100,0]);
- return {db,q,as,rpc,service,club,post,bookmark,feed};
+ const marks=(u,parent=null)=>rpc(u,'bookish_bookmarks',[club,'fourth-wing',parent,100,0]);
+ // The bowl an up-to-date phone would name. Tests of an old bowl pass their own.
+ const bowl=async m=>(await q('select bowl from bookish_night.games where meeting=$1',[m]))[0]?.bowl||null;
+ return {bowl,db,q,as,rpc,service,club,post,bookmark,feed,marks};
 }

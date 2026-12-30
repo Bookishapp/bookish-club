@@ -108,7 +108,7 @@ h1,h2,h3{font-weight:700}
 .page-stepper{gap:8px}.page-stepper>button{width:50px;height:50px;min-height:50px;border-radius:50%;background:#fffdff;font-size:23px;box-shadow:0 3px 5px #0002}
 .page-stepper small{font-size:10px;text-transform:none;color:#685365}
 .page-jumps{gap:8px;margin:22px 0 14px}.page-jumps>button{border-radius:30px;font:800 17px/1.2 var(--ui);min-height:47px;background:#fffdff}
-#detail[data-community] .page-kind-note{padding:13px;background:#cfdda8;color:var(--green);font-size:11px;border-radius:10px}
+#detail[data-community] .page-kind-note{padding:13px;background:var(--greenS);color:var(--green);font-size:11px;border-radius:10px}
 #detail[data-community] .reading-status-choices{gap:7px}.reading-status-choices .check{position:relative;border-radius:24px;background:#fffdff;border:1px solid #d2c0cd;padding:7px 10px;font-size:10px!important;margin:0!important;cursor:pointer;display:block!important}
 #detail[data-community] .reading-status-choices input{position:absolute;opacity:0;width:1px;min-height:1px}.reading-status-choices .check:has(input:checked){box-shadow:inset 0 0 0 2px var(--green);background:#d7e5cb}
 #detail[data-community] #room-reading>button[type=submit]{background:var(--green);color:#fffdff;font-size:15px;min-height:53px;margin-top:15px}
