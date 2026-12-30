@@ -153,6 +153,8 @@ function showNotificationPrime():Promise<boolean>{
 }
 async function changeTab(t:Tab) { resetAtlas();tab=t;mePage='home';clubId=null;bookDetailId=null;render();window.scrollTo(0,0);document.querySelector<HTMLElement>('#main')?.focus({preventScroll:true}); }
 function androidBack(){
+  const night=document.querySelector<HTMLDialogElement>('#club-night');
+  if(night?.open){night.dispatchEvent(new Event('cancel',{cancelable:true}));return;}
   const prime=document.querySelector<HTMLDialogElement>('#notification-prime-dialog');
   if(prime?.open){prime.close();resolvePrime?.(false);resolvePrime=null;return;}
   linkedClubId=null;

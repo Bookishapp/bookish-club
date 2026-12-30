@@ -1,3 +1,4 @@
+import { nightLinks, openNight } from './club-night.ts';
 import { bookSwitch } from './book-switch.ts';
 import { clubError } from './club-errors.ts';
 import { AccountClient } from './account.ts';
@@ -180,7 +181,7 @@ async function setClubBook(id:string){
  return true;
 }
 export const community={
- handles(b:HTMLElement){return featureHandles(b)||['sign-in','community-close','change-email','use-password','use-email','create-club','redeem-invite','account-settings','delete-account','reload-account','sign-out','rotate-invite','share-invite','back-club-home','moment-continue','moment-share','browse-clubs','new-meeting','edit-profile','blocked-members','back-settings','calendar-prev','calendar-next','club-switcher','meeting-calendar'].includes(b.id)||!!(b.dataset.home||b.dataset.roomTab||b.dataset.decide||b.dataset.ballot||b.dataset.closeVote||b.dataset.winner||b.dataset.content||b.dataset.calendarDate||b.dataset.meetingTime||b.dataset.meetingCalendar);},
+ handles(b:HTMLElement){return !!b.dataset.night||featureHandles(b)||['sign-in','community-close','change-email','use-password','use-email','create-club','redeem-invite','account-settings','delete-account','reload-account','sign-out','rotate-invite','share-invite','back-club-home','moment-continue','moment-share','browse-clubs','new-meeting','edit-profile','blocked-members','back-settings','calendar-prev','calendar-next','club-switcher','meeting-calendar'].includes(b.id)||!!(b.dataset.home||b.dataset.roomTab||b.dataset.decide||b.dataset.ballot||b.dataset.closeVote||b.dataset.winner||b.dataset.content||b.dataset.calendarDate||b.dataset.meetingTime||b.dataset.meetingCalendar);},
  suspendBookmarks(){
   if(!home)return;
   teaRead++;takes=[];replies=[];thread=null;reports=[];teaMore=false;
@@ -225,6 +226,7 @@ export const community={
  async join(clubRef:string,context:{name?:string;host?:string}={}){ref=clubRef;joinContext=context;notice='';if(!client.user){pendingRef=clubRef;page='auth';codeSent=false;}else {page='pending';}show();},
  async click(b:HTMLElement):Promise<boolean>{
  if(busy||actionBusy)return true;
+ if(b.dataset.night&&home){openNight(home,client,b.dataset.night,()=>{reset();redraw();toast('Signed out. Sign in again to choose a new table PIN.');});return true;}
  if(featureHandles(b)){await featureClick(b);return true;}
  const id=b.id;
  if(id==='sign-in'){page='auth';codeSent=false;usePassword=false;show();return true;}
@@ -374,7 +376,7 @@ function renderHome(){
  return (tabHome==='members'?'':`${empty?'':`<div class="room-tabs ${tabHome==='tea'?'tea-sections':''}" role="group" aria-label="Club sections">${(['tea','home','meet','votes']).map(t=>`<button data-room-tab="${t}" aria-pressed="${tabHome===t}">${t==='manage'?'Host desk':t==='tea'?'Bookmarks':t==='home'?'Book':t==='votes'?'Vote':t[0].toUpperCase()+t.slice(1)}</button>`).join('')}</div>`}`)+(
 
  tabHome==='members'?`<section class="room-members">${isHost()?renderRequests():''}<h2>${home!.members.length} ${home!.members.length===1?'member':'members'}</h2><ul class="member-list community-card">${home!.members.map((m,i)=>`<li>${avatar(m.display_name,i)}<div class="member-info"><strong>${safeName(m.display_name)}${m.user_id===client.user!.id?' (you)':''}</strong><p class="small">${esc(m.role==='member'?'Joined in '+new Date(m.joined_at).toLocaleDateString([],{month:'long',timeZone:'UTC'}):titleCase(m.role))}</p></div>${m.user_id!==client.user!.id?controls('member',m.user_id,m.display_name):'<span class="member-you">You</span>'}</li>`).join('')}</ul>${art('wave','members-art')}</section>`:
- tabHome==='tea'&&home!.current_book?teaView(home!.current_book,takes,teaError||readingError,teaMore,reading,signature()):tabHome==='votes'?renderVotes():tabHome==='manage'&&isHost()?renderManage():tabHome==='meet'?renderMeetings():home!.current_book?readingView(home!.current_book,reading,readingError,client.user!.id)+`<div class="book-library-links"><button id="rate-book">Rate the book</button><button id="our-shelf">Our shelf</button></div>`+`<section class="community-card room-safety"><h2>Keep the table kind</h2><p>Respect each reader, and keep meeting details private.</p>${controls('club',c.id,c.name)}</section>`:`<section class="empty-club-home"><div class="empty-club-art">${art('tea','')}</div><h2>A fresh chapter awaits.</h2><p>${isHost()?'Your people have a place. Choose your first book, start a vote, or set a date to gather.':'Your reading room is ready. The host will share your first book and club night here.'}</p>${isHost()?'<button class="primary" data-room-tab="manage">Choose our first book</button>':'<button class="primary" data-room-tab="members">Meet the readers</button>'}</section>`);
+ tabHome==='tea'&&home!.current_book?teaView(home!.current_book,takes,teaError||readingError,teaMore,reading,signature()):tabHome==='votes'?renderVotes():tabHome==='manage'&&isHost()?renderManage():tabHome==='meet'?nightLinks(home!)+renderMeetings():home!.current_book?readingView(home!.current_book,reading,readingError,client.user!.id)+`<div class="book-library-links"><button id="rate-book">Rate the book</button><button id="our-shelf">Our shelf</button></div>`+`<section class="community-card room-safety"><h2>Keep the table kind</h2><p>Respect each reader, and keep meeting details private.</p>${controls('club',c.id,c.name)}</section>`:`<section class="empty-club-home"><div class="empty-club-art">${art('tea','')}</div><h2>A fresh chapter awaits.</h2><p>${isHost()?'Your people have a place. Choose your first book, start a vote, or set a date to gather.':'Your reading room is ready. The host will share your first book and club night here.'}</p>${isHost()?'<button class="primary" data-room-tab="manage">Choose our first book</button>':'<button class="primary" data-room-tab="members">Meet the readers</button>'}</section>`);
 }
 function upcomingMeetings(){return (home?.meetings||[]).filter(m=>m.status!=='cancelled'&&new Date(m.starts_at).getTime()>=Date.now()).sort((a,b)=>new Date(a.starts_at).getTime()-new Date(b.starts_at).getTime());}
 function meetingRoomArt(day:number){

@@ -1,0 +1,62 @@
+dialog#club-night {
+ --title:'Young Serif',Georgia,serif;
+ position:fixed; inset:0; width:100%; max-width:none; height:100dvh; max-height:none;
+ border:0; border-radius:0; margin:0; padding:0; background:var(--wine) var(--wine-texture) center/cover;
+ color:var(--paper); font:700 1rem/1.4 var(--ui); text-align:center; overflow:auto; overscroll-behavior:contain;
+}
+#club-night::backdrop{background:var(--wine)}
+#club-night *{box-sizing:border-box;overflow-wrap:anywhere}
+#club-night .cn-page{max-width:30rem;margin:auto;padding:max(14px,env(safe-area-inset-top)) 4.8% max(24px,env(safe-area-inset-bottom));display:flex;flex-direction:column}
+#club-night :is(h1,h2,p,small){margin:0;padding:0;color:inherit}
+#club-night :is(h1,h2,.cn-quote,textarea){font:400 1.53rem/1.16 var(--title);letter-spacing:normal}
+#club-night h1{font-size:1.95rem;margin-top:.55rem;text-align:left}
+#club-night button{width:100%;background:none;color:inherit;font:800 .95rem/1.35 var(--ui);padding:.65rem .5rem;min-height:44px;border-radius:var(--radius-pill);white-space:normal}
+#club-night :focus-visible:not(h1){outline:3px solid var(--pink);outline-offset:1px;box-shadow:0 0 0 5px var(--green)}
+#club-night .cn-bar{display:flex;align-items:center;justify-content:space-between;margin:0 -9px 1.1rem}
+#club-night .cn-bar button{width:44px;display:grid;place-items:center}
+#club-night .cn-bar svg{width:26px;height:26px}
+#club-night .cn-bar button:last-child svg{fill:currentColor}
+#club-night .cn-bar img{width:7.2rem;max-width:50%}
+#club-night .cn-heading{display:flex;text-align:left;align-items:center;justify-content:space-between;min-height:6.6rem}
+#club-night small{display:block;color:var(--pink);text-transform:uppercase;font:800 .82rem/1.4 var(--ui)}
+#club-night .cn-heading img{width:34%;height:6.5rem;align-self:flex-end;object-fit:cover;object-position:top;filter:drop-shadow(2px 0 var(--paper)) drop-shadow(-2px 0 var(--paper)) drop-shadow(0 -2px var(--paper))}
+#club-night .cn-paper{position:relative;background:var(--paper);color:var(--ink);padding:1.6rem 1.2rem;border-radius:1.25rem;box-shadow:var(--shadow-card);text-align:left}
+#club-night .cn-paper :is(small,strong){display:block;font:800 .88rem/1.4 var(--ui);color:var(--green)}
+#club-night h2+strong{margin-top:.7rem}
+#club-night .cn-paper p:not(.cn-quote){font-size:.94rem;margin:1rem 0}
+#club-night textarea{background:var(--pinkS);font-size:1.42rem;padding:1rem;border:0;resize:vertical;min-height:9rem;margin:1.5rem 0 0}
+#club-night .cn-rule{border-top:1px solid var(--pink);padding-top:1rem;margin-bottom:2rem!important}
+#club-night :is(.cn-green,.cn-pink,.cn-soft){background:var(--green);color:var(--paper);min-height:3.25rem;font-size:1rem;margin-top:.8rem;padding:.9rem}
+#club-night .cn-pink{background:var(--pink);color:var(--wine)}
+#club-night .cn-soft{background:var(--pinkS);color:var(--wine)}
+#club-night .cn-page>p{margin:1.55rem .4rem 1.25rem;font-size:1.04rem}
+#club-night .cn-page>.cn-foot,#club-night .cn-page>.cn-book{color:var(--pink);font-size:.93rem}
+#club-night .cn-scene{background:url('/img/club-evening.webp') center/cover;aspect-ratio:1.95;border-radius:1rem;display:flex;align-items:end;padding:.9rem;margin:.6rem 0 1rem}
+#club-night .cn-scene span{padding:.3rem .9rem;background:var(--pink);color:var(--wine);border-radius:2rem;font-size:.91rem}
+#club-night .cn-page>.cn-book{text-align:left;margin:.75rem 0 1.75rem;font-size:1.05rem}
+#club-night .cn-ready strong{margin-top:1rem}
+#club-night .cn-stack{margin-top:1.4rem;text-align:center;min-height:19rem;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 -12px 0 -3px var(--green),0 -26px 0 -7px var(--pink)}
+#club-night .cn-quote{font-size:1.87rem;margin:2rem 0;text-wrap:balance;white-space:pre-wrap}
+#club-night .cn-long{font-size:1.36rem}
+#club-night .cn-hands{display:flex;font-size:.91rem}
+#club-night .cn-hands div{width:50%}
+#club-night .cn-hands svg{display:block;margin:0 auto .35rem;width:2.6rem;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+#club-night .cn-mark{padding-top:0;min-height:16rem;display:flow-root}
+#club-night .cn-mark .cn-quote{font-size:1.62rem}
+#club-night .cn-by{display:flex;align-items:center;gap:1rem;color:var(--green)}
+#club-night .cn-by > span{background:var(--pink);padding:.75rem .55rem 1.9rem;outline:1px dashed var(--wine);outline-offset:-5px;color:var(--wine);clip-path:polygon(0 0,100% 0,100% 100%,50% 79%,0 100%)}
+#club-night .cn-mark+h2{margin-top:2rem;font-size:1.8rem}
+#club-night .cn-page>[data-play=safe]{color:var(--pink);font-size:.9rem}
+@media(min-width:530px){#club-night .cn-page{padding-inline:1.25rem}}
+@media(prefers-reduced-motion:no-preference){#club-night .cn-stack{animation:cn-deal .18s ease-out}}
+@keyframes cn-deal{from{transform:translateY(5px) rotate(-.8deg)}}
+
+#club-night .cn-heading>div{min-width:0}
+#club-night .cn-mark .cn-long{font-size:1.32rem}
+#club-night .cn-write textarea:focus{scroll-margin-block:1rem}
+#club-night .cn-heading img{flex-shrink:0}
+#club-night .cn-page>button{flex-shrink:0}
+#club-night .cn-mark .cn-quote:first-child{padding-top:2rem}
+#club-night .cn-pass-page .cn-mark+h2+p{margin-top:1rem}
+#club-night input{font-size:1.2rem}
+#detail[data-community] .cn-meet-links .text-button{display:block;color:var(--wine);min-height:44px;width:100%;white-space:normal}
