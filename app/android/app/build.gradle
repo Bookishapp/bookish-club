@@ -7,7 +7,7 @@ android {
         applicationId "com.meetbookish.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode Integer.parseInt(System.getenv("BOOKISH_VERSION_CODE") ?: "5")
+        versionCode Integer.parseInt(System.getenv("BOOKISH_VERSION_CODE") ?: "6")
         versionName "1.3.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
