@@ -4,7 +4,7 @@ import Messages
 import MessageUI
 import WidgetKit
 
-/// The signed-in web client fetches bookish_message_card before calling this bridge.
+/// The signed-in web client fetches a fresh card before calling this bridge.
 /// Only an allowlisted image and resource URL leave the app. Sessions stay in memory.
 @objc(BookishMessagesPlugin)
 public final class BookishMessagesPlugin: CAPPlugin, CAPBridgedPlugin, MFMessageComposeViewControllerDelegate {
@@ -49,11 +49,11 @@ public final class BookishMessagesPlugin: CAPPlugin, CAPBridgedPlugin, MFMessage
             let message = MSMessage(session: MSSession())
             let layout = MSMessageTemplateLayout()
             layout.image = ServerCardRenderer.image(for: card)
-            layout.caption = card.kind == .take ? "New take on \(card.title)" : card.title
+            layout.caption = card.title
             layout.subcaption = card.summary
             message.layout = layout
             message.url = card.resource.url
-            message.summaryText = card.kind == .take ? "Anonymous Tea. \(card.pageMarker). Sealed. Open Bookish." : card.summary
+            message.summaryText = card.kind == .bookmark ? "\(card.title). \(card.summary)" : card.summary
             message.accessibilityLabel = message.summaryText
             let composer = MFMessageComposeViewController()
             composer.messageComposeDelegate = self

@@ -4,7 +4,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile,readdir} from 'node:fs/promises';
 import {fixture,host,reader,other,outside} from './helpers/tea-db.mjs';
-const open=['20261231000100_bookish_bookmarks.sql','20261231000200_bookish_club_night.sql'];
+const open=['20261231000100_bookish_bookmarks.sql','20261231000200_bookish_club_night.sql','20261231000300_bookish_sealed_cards.sql'];
 const sql=file=>readFile('supabase/'+file,'utf8');
 const book='fourth-wing',phone='99000000-0000-4000-8000-000000000001';
 async function club(){
@@ -138,7 +138,7 @@ test('undo open works when only the first file went in, and both files go in cle
  assert.equal(await f.words(),words);
  // Every new call is off for a signed-in phone and for a stranger.
  const names=[...(await sql('checks/club-night-go-live.sql')).matchAll(/'open','(public\.[^']+)'/g)].map(x=>x[1]);
- assert.equal(names.length,13);
+ assert.equal(names.length,14);
  const access=()=>q("select f,to_regprocedure(f) is not null there,coalesce(has_function_privilege('authenticated',to_regprocedure(f),'execute'),false) member,coalesce(has_function_privilege('anon',to_regprocedure(f),'execute'),false) stranger from unnest($1::text[]) f",[names]);
  const off=await access();
  assert.equal(off.filter(x=>x.there).length,12);assert.deepEqual(off.filter(x=>x.member||x.stranger),[]);

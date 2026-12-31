@@ -13,7 +13,8 @@ with f(step,name) as (values
  ('open','public.bookish_club_notices(integer,integer)'),
  ('open','public.bookish_shelf(uuid)'),
  ('open','public.bookish_rate_privately(uuid,text,integer,text)'),
- ('open','public.bookish_club_night(uuid,uuid,text,uuid,uuid,text,boolean,uuid)'))
+ ('open','public.bookish_club_night(uuid,uuid,text,uuid,uuid,text,boolean,uuid)'),
+ ('open','public.bookish_sealed_bookmark(uuid)'))
 select
  (select bool_and(coalesce(has_function_privilege('authenticated',to_regprocedure(name),'execute'),false)
   and not coalesce(has_function_privilege('anon',to_regprocedure(name),'execute'),false)) from f) as new_app_ready,

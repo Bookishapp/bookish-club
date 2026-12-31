@@ -1,7 +1,7 @@
 import UIKit
 import CoreText
 
-/// Shared letters draw only the public title and reading marker.
+/// A sealed letter draws only who left it. The page stays off it, because a friend who isn't there yet can't know it.
 enum ServerCardRenderer {
     private static let cream = UIColor(red: 255/255, green: 253/255, blue: 255/255, alpha: 1)
     private static let paper = UIColor(red: 247/255, green: 244/255, blue: 247/255, alpha: 1)
@@ -21,7 +21,7 @@ enum ServerCardRenderer {
     }()
     static func image(for card: ServerMessageCard) -> UIImage {
         _ = registeredFonts
-        if card.kind != .take { return v3Image(card) }
+        if card.kind != .bookmark { return v3Image(card) }
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         format.opaque = false
@@ -33,9 +33,8 @@ enum ServerCardRenderer {
                 UIBezierPath(roundedRect: CGRect(x: 0, y: 0, width: 600, height: 400), cornerRadius: 24).fill()
                 text("Sealed in Bookish", x: 70, y: 245, width: 460, height: 48, size: 32, bold: true, center: true)
             }
-            let marker = card.didNotFinish == true ? "Open when you finish" : "Open on page \(card.page ?? 0)"
-            text(card.title, x: 126, y: 51, width: 348, height: 39, size: 23, color: wine, bold: true, center: true)
-            text(marker, x: 139, y: 92, width: 322, height: 56, size: 32, color: ink, serif: true, center: true)
+            text("From \(card.from ?? "a friend")", x: 126, y: 51, width: 348, height: 39, size: 23, color: wine, bold: true, center: true)
+            text("Sealed for you", x: 139, y: 92, width: 322, height: 56, size: 32, color: ink, serif: true, center: true)
         }
     }
     private static func v3Image(_ card: ServerMessageCard) -> UIImage {

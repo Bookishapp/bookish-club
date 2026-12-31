@@ -4,7 +4,7 @@ Run `app/ios/BookishMessageTests/run-model-tests.sh`, build the `App` scheme wit
 
 The capture script compiles the production UIKit card renderer, Messages editor, native MSStickerView picker, and SwiftUI widget views into an isolated review app. The local fixtures match the approved books, reading page, RSVP counts, meeting date, and Tea counts. No network request, database write, message send, or deployment occurs.
 
-The conversation header, bubbles, input field, and widget home screen arrangement are review chrome in `ParityHost.swift`. They are not captures of the Messages app or SpringBoard. The Xcode `App` scheme separately builds and embeds the actual Messages and WidgetKit extensions. Device provisioning and physical device widget placement still need verification before release.
+The conversation header, bubbles, input field, and widget home screen arrangement are review chrome in `ParityHost.swift`. They are not captures of the Messages app or SpringBoard. Modes 25 and 26 draw the sealed bookmark card and the panel that opens when somebody taps it. The Xcode `App` scheme separately builds and embeds the actual Messages and WidgetKit extensions. Device provisioning and physical device widget placement still need verification before release.
 
 ## Assets
 

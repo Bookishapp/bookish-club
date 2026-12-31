@@ -10,7 +10,9 @@ import { rememberBook, serverBook, findBook, clearSelectedBooks } from './data.t
 import { bookPicker, bindBookPickers } from './book-picker.ts';
 import { bookCover, classicBooks } from './book-cover.ts';
 import { canSign, signed, takePayload, takeCard, ReadingRequest, messageLink, uuid } from './tea.ts';
-import type { Take, Reading, ClubNotification } from './tea.ts';
+import type { CardKind, Take, Reading, ClubNotification } from './tea.ts';
+import { sealedView, sealedCardView } from './sealed.ts';
+import type { Sealed } from './sealed.ts';
 import { teaView, readingView, composerView, logView, notificationsView } from './tea-views.ts';
 import './tea.css';
 import { ratingLabel, loadLibrary as fetchLibrary, loadRecommendations as fetchRecommendations, saveBookRating, actOnRating } from './library.ts';
@@ -34,7 +36,7 @@ const client=new AccountClient(async(path,body,token,method='POST')=>{
  }
  return response.data;
 },()=>Date.now(),clearSelectedBooks);
-type Page='auth'|'terms'|'create'|'invite'|'home'|'settings'|'delete'|'report'|'pending'|'approved'|'started'|'winner'|'meeting'|'profile'|'blocked'|'composer'|'thread'|'log'|'notifications'|'card'|'message'|'menu'|'privacy'|'rating'|'shelf'|'recommendations'|'widgets';
+type Page='auth'|'terms'|'create'|'invite'|'home'|'settings'|'delete'|'report'|'pending'|'approved'|'started'|'winner'|'meeting'|'profile'|'blocked'|'composer'|'thread'|'log'|'notifications'|'card'|'message'|'menu'|'privacy'|'rating'|'shelf'|'recommendations'|'widgets'|'sealed';
 type Home={club:any;role:string;current_book:any;members:any[];meetings:any[];votes:any[]};
 type Draft=Record<string,string|string[]|boolean>;
 let joinContext:{name?:string;host?:string}={};
@@ -204,28 +206,32 @@ export const community={
    await loadReports();if(scopeMatches(scope)&&page==='home'&&tabHome==='manage')show();
   }
  },
- init(render:()=>void,notify:(s:string)=>void){redraw=render;toast=notify;const message=/^#message=(take|vote|meeting)\/([0-9a-f-]{36})$/i.exec(location.hash);if(message&&uuid.test(message[2])){if(message[1].toLowerCase()==='take'){history.replaceState(null,'',location.pathname+location.search);return;}pendingMessage={kind:message[1] as 'take'|'vote'|'meeting',id:message[2]};history.replaceState(null,'',location.pathname+location.search);afterAuth='message';page='auth';codeSent=false;}const match=/^#invite=([A-Z0-9]{6,12})$/i.exec(location.hash);if(match){inviteInput=match[1].toUpperCase();history.replaceState(null,'',location.pathname+location.search);afterAuth='invite';page='auth';}},
+ init(render:()=>void,notify:(s:string)=>void){redraw=render;toast=notify;addEventListener('hashchange',()=>{const link=/^#message=bookmark\/([0-9a-f-]{36})$/i.exec(location.hash);if(!link)return;history.replaceState(null,'',location.pathname+location.search);void community.openMessage(`bookish://message/bookmark/${link[1]}`);});const message=/^#message=(take|bookmark|vote|meeting)\/([0-9a-f-]{36})$/i.exec(location.hash);if(message&&uuid.test(message[2])){if(message[1].toLowerCase()==='take'){history.replaceState(null,'',location.pathname+location.search);return;}pendingMessage={kind:message[1].toLowerCase() as CardKind,id:message[2]};history.replaceState(null,'',location.pathname+location.search);afterAuth='message';page='auth';codeSent=false;}const match=/^#invite=([A-Z0-9]{6,12})$/i.exec(location.hash);if(match){inviteInput=match[1].toUpperCase();history.replaceState(null,'',location.pathname+location.search);afterAuth='invite';page='auth';}},
  rendered(){if(page)show();},
- dismiss(){page=null;pendingRef='';afterAuth=null;authResume=null;drafts={};},
+ dismiss(){leaveSealed();page=null;pendingRef='';afterAuth=null;authResume=null;drafts={};},
  openInvite(code:string){pendingRef='';authResume=null;drafts={};inviteInput=code;afterAuth='invite';page=client.user?'invite':'auth';codeSent=false;usePassword=false;},
  back(){
   if(activeSwitch){activeSwitch.cancel();return true;}
   if(!page)return false;
+  if(page==='log'&&sealed){page='sealed';show();return true;}
+  leaveSealed();
   if(home&&page!=='home'){page='home';if(tabHome==='tea'){takes=[];void community.resumeBookmarks().catch(()=>community.recoverAuth());}show();}
   else if(page==='home'&&tabHome!=='home'){tabHome='home';show();}
   else{page=null;pendingRef='';afterAuth=null;authResume=null;drafts={};document.querySelector<HTMLDialogElement>('#detail')?.close();}
   return true;
  },
- recoverAuth(){if(!client.user&&(account||home)){if(isIOS)void MessageCards.clearWidgets().catch(()=>{});privateGeneration++;authResume={page:page||'home',club:home?.club.id||null,tab:tabHome,editing:editingMeeting,thread:threadReference(),reply:replyParent?{id:replyParent.id,parent_id:replyParent.parent_id}:undefined,book:teaBook()?.id,ratingBookId:ratingBook?.id};clearFeatures();account=null;clubs=[];home=null;votes={};page='auth';codeSent=false;redraw();show();return true;}return false;},
+ recoverAuth(){if(!client.user&&(account||home)){if(isIOS)void MessageCards.clearWidgets().catch(()=>{});privateGeneration++;authResume={page:page||'home',club:home?.club.id||null,tab:tabHome,editing:editingMeeting,thread:threadReference(),reply:replyParent?{id:replyParent.id,parent_id:replyParent.parent_id}:undefined,book:teaBook()?.id,ratingBookId:ratingBook?.id};const target=sealed?.id||(pendingMessage?.kind==='bookmark'?pendingMessage.id:null);if(target){sealed=null;authResume=null;afterAuth='message';pendingMessage={kind:'bookmark',id:target};}clearFeatures();account=null;clubs=[];home=null;votes={};page='auth';codeSent=false;redraw();show();return true;}return false;},
  get signedIn(){return !!client.user;},
  visible(id:string){return !filters.some(f=>f.kind==='club'&&f.id===id);},
  accountView(){return client.user?`<section class="account-profile"><header class="profile-heading"><button id="account-settings" class="profile-settings" aria-label="Account settings">${icon('gear')}</button>${avatar(account?.display_name)}<h1>${safeName(account?.display_name)}</h1><p>${esc(account?.home_city||client.user.email)}</p>${art('b-swoon','profile-art')}</header><h2>My clubs</h2>${clubRows()}<div class="button-row profile-actions"><button id="create-club" class="secondary">Start a club</button><button id="redeem-invite" class="secondary">Use an invite</button></div><button id="reload-account" class="text-button">Refresh my clubs and requests</button></section>`:`<section class="paper account-card guest-account"><div class="guest-account-art">${art('wave','')}</div><h2>A place at the table.</h2><p>Join your people, choose your next book, and make a night of it.</p><button id="sign-in" class="primary">Sign up or sign in</button><button id="redeem-invite" class="secondary">I have an invite code</button><p class="small">One email code. No password to remember. Browsing is always open to guests.</p></section>`;},
  noClubView(){return noClubView();},
  clubView(){return clubs.length?`<section class="my-clubs"><h1>Your reading rooms.</h1><p>Good books, and your people.</p>${clubRows()}<button id="create-club" class="secondary">Start a club</button><button id="redeem-invite" class="text-button">I have an invite code</button></section>`:noClubView();},
- async openMessage(url:string){try{const widget=/^bookish:\/\/widget\/(read|log|meeting|tea|vote)$/.exec(url);if(widget){widgetIntent=widget[1];pendingMessage=null;if(!client.user){afterAuth='message';page='auth';codeSent=false;}else{await reload();if(clubs.length===1){await openHome(clubs[0].id);if(!client.user){community.recoverAuth();return;}if(!page||home?.club.id!==clubs[0]?.id)return;await followLink();return;}page='message';}show();return;}const match=/^(?:bookish:\/\/message\/|https:\/\/meetbookish\.com\/imessage\/v2\/)(take|vote|meeting)\/([0-9a-f-]{36})$/i.exec(url);if(!match||!uuid.test(match[2]))return;if(match[1].toLowerCase()==='take'){toast('This link is unavailable.');return;}widgetIntent=null;pendingMessage={kind:match[1].toLowerCase() as 'take'|'vote'|'meeting',id:match[2]};if(!client.user){afterAuth='message';page='auth';codeSent=false;}else{await reload();page='message';}show();}catch{widgetIntent=null;pendingMessage=null;if(!client.user)community.recoverAuth();toast('We could not open that Bookish link. Check your connection, then open it again.');}},
+ async openMessage(url:string){leaveSealed();try{const widget=/^bookish:\/\/widget\/(read|log|meeting|tea|vote)$/.exec(url);if(widget){widgetIntent=widget[1];pendingMessage=null;if(!client.user){afterAuth='message';page='auth';codeSent=false;}else{await reload();if(clubs.length===1){await openHome(clubs[0].id);if(!client.user){community.recoverAuth();return;}if(!page||home?.club.id!==clubs[0]?.id)return;await followLink();return;}page='message';}show();return;}const match=/^(?:bookish:\/\/message\/|https:\/\/meetbookish\.com\/imessage\/v2\/)(take|bookmark|vote|meeting)\/([0-9a-f-]{36})$/i.exec(url);if(!match||!uuid.test(match[2]))return;if(match[1].toLowerCase()==='take'){toast('This link is unavailable.');return;}widgetIntent=null;pendingMessage={kind:match[1].toLowerCase() as CardKind,id:match[2]};if(!client.user){authResume=null;pendingRef='';afterAuth='message';page='auth';codeSent=false;}else if(pendingMessage.kind==='bookmark'){await openBookmark(match[2]);return;}else{await reload();page='message';}show();}catch{widgetIntent=null;pendingMessage=null;if(!client.user)community.recoverAuth();toast('We could not open that Bookish link. Check your connection, then open it again.');}},
  async join(clubRef:string,context:{name?:string;host?:string}={}){ref=clubRef;joinContext=context;notice='';if(!client.user){pendingRef=clubRef;page='auth';codeSent=false;}else {page='pending';}show();},
  async click(b:HTMLElement):Promise<boolean>{
  if(busy||actionBusy)return true;
+ if(b.id==='back-club-home'&&page==='log'&&sealed){page='sealed';show();return true;}
+ if(['community-close','back-club-home'].includes(b.id)||b.dataset.home||b.dataset.roomTab)leaveSealed();
  if(b.dataset.night&&home){
   const night=b.dataset.night;
   busy=true;b.setAttribute('aria-busy','true');
@@ -281,7 +287,7 @@ export const community={
   if(f.id==='account-terms'){await client.rpc('bookish_accept_terms',{p_version:'2026-10-15',p_adult:true});await client.update('bookish_profiles',`id=eq.${client.user!.id}`,{display_name:get('display_name'),home_city:get('home_city')||null});await reload();await continueAfterAuth();}
   if(f.id==='account-profile'){await client.update('bookish_profiles',`id=eq.${client.user!.id}`,{display_name:get('display_name'),home_city:get('home_city')||null});await reload();page='settings';redraw();show();toast('Your account is updated.');}
   if(f.id==='account-create'){const club=await client.rpc('bookish_create_club',{p_name:get('name'),p_city:get('city'),p_state:get('state').toUpperCase()});let published=true;try{await client.rpc('bookish_set_visibility',{p_club:club,p_visibility:get('visibility')});}catch{published=false;}await reload();await openHome(club);presentMoment('started');if(!published)toast('Your club is created and stays unlisted. Correct its city at the host desk, or choose Hidden to invite readers anywhere.');}
-  if(f.id==='account-invite'){const club=await client.rpc('bookish_redeem_invite',{p_code:get('code').toUpperCase()});inviteInput='';await reload();await openHome(club);presentMoment('approved');}
+  if(f.id==='account-invite'){const club=await client.rpc('bookish_redeem_invite',{p_code:get('code').toUpperCase()});inviteInput='';await reload();await openHome(club);presentMoment('approved');if(pendingMessage?.kind==='bookmark')await followLink();}
   if(f.id==='account-join'){const result=await client.edge('bookish-account-join',{p_ref:ref,p_note:get('note')});if(result.status==='joined'){await reload();await openHome(result.club_id);presentMoment('approved');}else{if(result.club_id&&!pendingClubs.includes(result.club_id)){pendingClubs.push(result.club_id);persistPending();}notice='Your request is with the host. Come back to this club to check whether you’re in.';show();}}
   if(f.id==='account-delete'){if(get('confirm')!=='DELETE')throw Error('Type DELETE to confirm.');await client.edge('bookish-delete-account');reset();redraw();toast('Your Bookish account and personal content have been deleted.');}
   if(f.id==='account-report'&&report?.kind==='rating'){await actOnRating((name,args)=>client.rpc(name,args),report.id,get('action') as 'report'|'hide'|'block',get('action')==='report'?requiredReason(get('reason')):null);await loadLibrary();page='shelf';show();return true;}
@@ -313,7 +319,7 @@ let requests:any[]=[];
 async function reload(){if(!client.user)return;const generation=privateGeneration,userID=client.user.id;const result=await Promise.all([client.rpc('bookish_my_account'),client.rpc('bookish_my_clubs'),client.rpc('bookish_my_content_filters')]);if(generation!==privateGeneration||userID!==client.user?.id)return;account=result[0];clubs=result[1]||[];filters=result[2]||[];pendingClubs=readPending();
  // Somebody removed from the open club must not find it again behind Back.
  if(home&&!clubs.some(c=>c.id===home!.club.id)){home=null;clearFeatures();}}
-function reset(){privateGeneration++;if(isIOS)void MessageCards.clearWidgets().catch(()=>{});clearFeatures();readingRequest.clear();account=null;clubs=[];home=null;votes={};filters=[];pendingClubs=[];page=null;afterAuth=null;pendingRef='';notice='';invite='';usePassword=false;authResume=null;drafts={};}
+function reset(){privateGeneration++;leaveSealed();if(isIOS)void MessageCards.clearWidgets().catch(()=>{});clearFeatures();readingRequest.clear();account=null;clubs=[];home=null;votes={};filters=[];pendingClubs=[];page=null;afterAuth=null;pendingRef='';notice='';invite='';usePassword=false;authResume=null;drafts={};}
 // A host may have set or moved the date, or picked a new book, since this screen loaded.
 async function refreshRoom():Promise<boolean>{
  const scope=privateScope();
@@ -348,9 +354,9 @@ function show(){
  let d=document.querySelector<HTMLDialogElement>('#detail');if(!d)return;
  d.className='community-dialog';delete d.dataset.bookDetail;
  d.dataset.community=page==='auth'&&codeSent?'auth-code':page;
- const titles:Partial<Record<Page,string>>={settings:'Settings',create:'Start a club',invite:'Join with an invite',report:report?.mine?'My bookmarks':'Safety',delete:'Your account',meeting:editingMeeting?'Edit meeting':'New meeting',profile:'Name and city',blocked:'Blocked members',notifications:'Notifications',thread:'Bookmarks',card:'Send to the group chat',message:'Open your reading room',menu:'Menu',privacy:'Club privacy',rating:'Rate the book',shelf:'Our shelf',recommendations:'Up next for you',widgets:'Widgets',home:tabHome==='members'?'Members':tabHome==='manage'?'Host desk':''};
+ const titles:Partial<Record<Page,string>>={settings:'Settings',create:'Start a club',invite:'Join with an invite',report:report?.mine?'My bookmarks':'Safety',delete:'Your account',meeting:editingMeeting?'Edit meeting':'New meeting',profile:'Name and city',blocked:'Blocked members',notifications:'Notifications',thread:'Bookmarks',card:card?.kind==='bookmark'?'Send it sealed':'Send to the group chat',sealed:'Sealed bookmark',message:'Open your reading room',menu:'Menu',privacy:'Club privacy',rating:'Rate the book',shelf:'Our shelf',recommendations:'Up next for you',widgets:'Widgets',home:tabHome==='members'?'Members':tabHome==='manage'?'Host desk':''};
  const roomHeader=(page==='home'&&home&&tabHome!=='members')||page==='log'||page==='composer';
- const top=roomHeader?`<div class="community-top room-top"><button id="club-switcher" class="room-top-switcher"><span class="room-cup">${spot('tea',23)}</span><span id="detail-title">${esc(home!.club.name)}</span>${icon('chevd')}</button><button id="open-notifications" class="notification-bell" aria-label="Notifications">${icon('bell')}</button><button id="open-menu" class="community-back" aria-label="Open menu">${icon('list')}</button><details class="room-section-menu"><summary class="sr-only">Club tools</summary><div><button data-room-tab="members">Members</button>${isHost()?'<button data-room-tab="manage">Host desk</button>':''}<button id="account-settings">Settings</button><button id="club-switcher">Switch clubs</button></div></details></div>`:`<div class="community-top"><button id="${['profile','blocked'].includes(page)?'back-settings':home&&['privacy','rating','shelf','recommendations','widgets','menu','meeting','notifications','thread','card','message'].includes(page)||page==='home'&&tabHome==='members'?'back-club-home':'community-close'}" class="community-back" aria-label="Back">${icon('back')}</button><h1 id="detail-title" class="community-nav-title" tabindex="-1">${titles[page]||''}</h1>${page==='notifications'?'<button id="mark-all-read" class="text-button">Mark all read</button>':page==='meeting'?'<button type="submit" form="room-meeting" class="text-button">Save</button>':page==='home'&&tabHome==='members'?'<button id="open-menu" class="community-back" aria-label="Invite and club menu">'+icon('plus')+'</button>':'<span class="community-top-spacer"></span>'}</div>`;
+ const top=roomHeader?`<div class="community-top room-top"><button id="club-switcher" class="room-top-switcher"><span class="room-cup">${spot('tea',23)}</span><span id="detail-title">${esc(home!.club.name)}</span>${icon('chevd')}</button><button id="open-notifications" class="notification-bell" aria-label="Notifications">${icon('bell')}</button><button id="open-menu" class="community-back" aria-label="Open menu">${icon('list')}</button><details class="room-section-menu"><summary class="sr-only">Club tools</summary><div><button data-room-tab="members">Members</button>${isHost()?'<button data-room-tab="manage">Host desk</button>':''}<button id="account-settings">Settings</button><button id="club-switcher">Switch clubs</button></div></details></div>`:`<div class="community-top"><button id="${['profile','blocked'].includes(page)?'back-settings':home&&['privacy','rating','shelf','recommendations','widgets','menu','meeting','notifications','thread','card','message','sealed'].includes(page)||page==='home'&&tabHome==='members'?'back-club-home':'community-close'}" class="community-back" aria-label="Back">${icon('back')}</button><h1 id="detail-title" class="community-nav-title" tabindex="-1">${titles[page]||''}</h1>${page==='notifications'?'<button id="mark-all-read" class="text-button">Mark all read</button>':page==='meeting'?'<button type="submit" form="room-meeting" class="text-button">Save</button>':page==='home'&&tabHome==='members'?'<button id="open-menu" class="community-back" aria-label="Invite and club menu">'+icon('plus')+'</button>':'<span class="community-top-spacer"></span>'}</div>`;
  const bookmarks=page==='home'&&tabHome==='tea'&&home?.current_book;
  const bookmarkTop=`<div class="bookmark-top"><button data-room-tab="home" aria-label="Back to book">${icon('back')}</button><img alt="Bookish" src="${appAsset('img/wordmark-320.webp')}"><button id="open-menu" aria-label="Open menu">···</button></div>`;
  d.innerHTML=(bookmarks?bookmarkTop:page==='composer'||page==='log'?'':top)+`<div class="community-content">${featureError?`<p class="feature-error" role="status">${esc(featureError)}</p>`:''}${body()}</div>${page==='home'?roomNavigation():''}`;
@@ -360,7 +366,7 @@ function show(){
  for(const image of d.querySelectorAll<HTMLImageElement>('.community-book-cover img')){image.addEventListener('error',()=>image.remove());image.addEventListener('load',()=>{if(image.naturalWidth<10)image.remove();});}
  const code=d.querySelector<HTMLInputElement>('#email-code');
  if(code){code.enterKeyHint='done';code.autocapitalize='off';code.spellcheck=false;const update=()=>{code.value=code.value.replace(/[^0-9]/g,'').slice(0,4);const length=4;const field=code.closest<HTMLElement>('.code-field')!;field.dataset.codeLength=String(length);field.style.setProperty('--code-length',String(length));field.querySelector('.code-boxes')!.innerHTML=Array.from({length},(_,i)=>`<span>${code.value[i]||''}</span>`).join('');};code.addEventListener('input',update);update();}
- if(!d.open)d.showModal();d.oncancel=()=>{page=null;authResume=null;afterAuth=null;pendingRef='';delete d.dataset.community;};d.scrollTop=0;d.querySelector<HTMLElement>('h1')?.focus({preventScroll:true});
+ if(!d.open)d.showModal();d.oncancel=()=>{leaveSealed();page=null;authResume=null;afterAuth=null;pendingRef='';delete d.dataset.community;};d.scrollTop=0;d.querySelector<HTMLElement>('h1')?.focus({preventScroll:true});
 
 }
 const draftKey=(id:string)=>id.startsWith('room-')?`${id}:${client.user?.id||'guest'}:${home?.club.id||authResume?.club||'none'}${['room-take','room-reading','room-rating'].includes(id)?':'+((id==='room-take'?teaBook()?.id:(id==='room-rating'?ratingBook?.id:home?.current_book?.id))||'none')+(id==='room-take'?':'+(replyParent?.id||'root'):''):''}`:id;
@@ -370,7 +376,8 @@ function rememberDraft(f:HTMLFormElement){
 }
 function restoreDrafts(d:HTMLElement){for(const f of d.querySelectorAll<HTMLFormElement>('form')){const draft=drafts[draftKey(f.id)];if(!draft)continue;for(const el of f.querySelectorAll<HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement>('input,select,textarea')){const value=draft[el.name];if(value===undefined)continue;if(el instanceof HTMLInputElement&&el.type==='radio')el.checked=el.value===value;else if(el instanceof HTMLInputElement&&el.type==='checkbox')el.checked=value===true;else if(el instanceof HTMLSelectElement&&el.multiple&&Array.isArray(value)){for(const option of el.options)option.selected=value.includes(option.value);}else if(typeof value==='string')el.value=value;}}}
 async function continueAfterAuth(){
- if(authResume){const resume=authResume;authResume=null;if(resume.club)await openHome(resume.club);page=resume.page;tabHome=resume.tab;if(resume.page==='rating'){await loadLibrary();ratingBook=library?.books.find((e:any)=>e.book.id===resume.ratingBookId)?.book||null;if(!ratingBook){page='shelf';featureError='That book is unavailable in this club. Your draft is kept for its original book.';}}editingMeeting=resume.editing?home?.meetings.find(m=>m.id===resume.editing.id)||null:null;if(resume.book&&resume.book!==home?.current_book?.id&&['composer','thread','log'].includes(resume.page)){page='home';featureError='The club has changed books. Your previous draft was kept for that book.';}else{if(resume.thread){thread=await fetchTake(resume.thread);if(!thread)throw Error('This conversation is unavailable. Reopen Bookmarks.');await loadReplies();}if(resume.reply){replyParent=thread?.id===resume.reply.id?thread:await fetchTake(resume.reply);if(!replyParent||replyParent.sealed||replyParent.body===null){page='thread';replyParent=null;featureError='This reply stays sealed at your current bookmark.';}}}}
+ if(!authResume&&!pendingRef&&afterAuth==='message'&&pendingMessage?.kind==='bookmark'){afterAuth=null;const id=pendingMessage.id;sealed={id,state:'opening'};page='sealed';redraw();await openBookmark(id);return;}
+ if(authResume){const resume=authResume;authResume=null;if(resume.club)await openHome(resume.club);page=resume.page==='card'?'home':resume.page;tabHome=resume.tab;if(resume.page==='rating'){await loadLibrary();ratingBook=library?.books.find((e:any)=>e.book.id===resume.ratingBookId)?.book||null;if(!ratingBook){page='shelf';featureError='That book is unavailable in this club. Your draft is kept for its original book.';}}editingMeeting=resume.editing?home?.meetings.find(m=>m.id===resume.editing.id)||null:null;if(resume.book&&resume.book!==home?.current_book?.id&&['composer','thread','log'].includes(resume.page)){page='home';featureError='The club has changed books. Your previous draft was kept for that book.';}else{if(resume.thread){thread=await fetchTake(resume.thread);if(!thread)throw Error('This conversation is unavailable. Reopen Bookmarks.');await loadReplies();}if(resume.reply){replyParent=thread?.id===resume.reply.id?thread:await fetchTake(resume.reply);if(!replyParent||replyParent.sealed||replyParent.body===null){page='thread';replyParent=null;featureError='This reply stays sealed at your current bookmark.';}}}}
  else{page=pendingRef?'pending':afterAuth;if(pendingRef){ref=pendingRef;pendingRef='';}}
  afterAuth=null;const approved=clubs.find(c=>pendingClubs.includes(c.id));if(approved&&!page)await openHome(approved.id);redraw();if(page)show();else{document.querySelector<HTMLElement>('.tabs [data-tab=club]')?.click();toast('Welcome to your reading room.');}
 }
@@ -381,7 +388,8 @@ const avatar=(name:string,index=0)=>`<span class="reader-avatar reader-color-${i
 const codeField=()=>`<label for="email-code" class="field-label">Email code</label><div class="code-field" data-code-length="4" style="--code-length:4"><input id="email-code" aria-describedby="code-help" name="token" required inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{4}" minlength="4"><span class="code-boxes" aria-hidden="true"></span></div><p id="code-help" class="small">Enter the code from your email.</p>`;
 function body():string{
  const feature=featureBody();if(feature!==null)return feature;
- if(page==='auth')return hero(codeSent?'b-envelope':'b-laugh','A chair with your name on it',codeSent?'Check your inbox.':usePassword?'Welcome back.':afterAuth==='create'?'Start your club.':afterAuth==='invite'?'Join your club.':'Save your seat.',codeSent?`We sent a sign-in code to <strong>${esc(email)}</strong>. It works for new and returning readers.`:usePassword?'Use the password for your existing Bookish account. New readers can use an email code instead.':afterAuth==='create'?'First, confirm your email. Then give your club a name and invite your readers.':afterAuth==='invite'?'Confirm your email first. Then use your invitation to join the club.':'We’ll email you a code to sign up or sign in.')+`<div class="auth-form">${usePassword?form('account-password',label('Email address','email',email,'required type="email" autocomplete="username" maxlength="254"')+label('Password','password','','required type="password" autocomplete="current-password" maxlength="256"')+submit('Sign in'))+'<button id="use-email" class="text-button">Use an email code instead</button>':codeSent?form('account-code',codeField()+submit('Open my reading room'))+'<button id="change-email" class="text-button">Use another email or request a new code</button>':form('account-email',label('Email address','email',email,'required type="email" autocomplete="email" maxlength="254"')+submit('Email me a code'))+'<button id="use-password" class="text-button">Sign in with a password</button>'}</div><p class="small session-note">Your session stays in memory for this visit. Close Bookish to clear it. <a href="https://meetbookish.com/privacy/" target="_blank" rel="noopener">Privacy</a></p>`;
+ const toBookmark=afterAuth==='message'&&pendingMessage?.kind==='bookmark';
+ if(page==='auth')return hero(codeSent||toBookmark?'b-envelope':'b-laugh','A chair with your name on it',codeSent?'Check your inbox.':toBookmark?'Sign in to open your bookmark.':usePassword?'Welcome back.':afterAuth==='create'?'Start your club.':afterAuth==='invite'?'Join your club.':'Save your seat.',codeSent?`We sent a sign-in code to <strong>${esc(email)}</strong>. It works for new and returning readers.`:usePassword?'Use the password for your existing Bookish account. New readers can use an email code instead.':afterAuth==='create'?'First, confirm your email. Then give your club a name and invite your readers.':afterAuth==='invite'?'Confirm your email first. Then use your invitation to join the club.':'We’ll email you a code to sign up or sign in.')+`<div class="auth-form">${usePassword?form('account-password',label('Email address','email',email,'required type="email" autocomplete="username" maxlength="254"')+label('Password','password','','required type="password" autocomplete="current-password" maxlength="256"')+submit('Sign in'))+'<button id="use-email" class="text-button">Use an email code instead</button>':codeSent?form('account-code',codeField()+submit('Open my reading room'))+'<button id="change-email" class="text-button">Use another email or request a new code</button>':form('account-email',label('Email address','email',email,'required type="email" autocomplete="email" maxlength="254"')+submit('Email me a code'))+'<button id="use-password" class="text-button">Sign in with a password</button>'}</div><p class="small session-note">Your session stays in memory for this visit. Close Bookish to clear it. <a href="https://meetbookish.com/privacy/" target="_blank" rel="noopener">Privacy</a></p>`;
  if(page==='terms')return hero('b-shh','Before we settle in','The house rules.','Four, and they’re short.')+`<div class="house-rules"><div>${spot('tea',36)}<div><h2>Spill about the book, never the club.</h2><p>Takes are about pages and people in the story, not the people in your living room.</p></div></div><div>${spot('blindfold',36)}<div><h2>Spoilers stay sealed.</h2><p>Every take has a page. Anything past yours stays closed until you get there.</p></div></div><div>${spot('masks',36)}<div><h2>Bookmarks carry your name.</h2><p>Keep harassment out. Report or block anyone who makes the room unkind.</p></div></div><div>${spot('house',36)}<div><h2>Your address stays home.</h2><p>Clubs show up by city only. The exact spot is for members.</p></div></div></div>`+form('account-terms',`<details class="terms-details"><summary>Your details and agreement, required</summary>`+label('Your display name','display_name',account?.display_name==='Reader'?'':account?.display_name,'required minlength="2" maxlength="50" autocomplete="nickname"')+label('Home city, optional','home_city',account?.home_city||'','maxlength="80"')+`<label class="check"><input type="checkbox" name="adult" required><span>I am 18 or older.</span></label><label class="check"><input type="checkbox" name="terms" required><span>I agree to the <a href="https://meetbookish.com/terms/" target="_blank" rel="noopener">Terms and house rules</a>, and I have read the <a href="https://meetbookish.com/privacy/" target="_blank" rel="noopener">Privacy Policy</a>.</span></label></details>`+submit('I’m in'));
  if(page==='settings')return `${art('tea','settings-decoration')}${home?renderPreferences():''}<div class="settings-groups"><p class="community-label">Account</p><div class="settings-group"><button id="edit-profile" class="settings-row"><span>Name and city</span><small>${safeName(account?.display_name)}${account?.home_city?', '+esc(account.home_city):''}</small>${icon('chev')}</button><button id="blocked-members" class="settings-row"><span>Blocked members</span><small>${filters.filter(f=>f.kind==='member').length}</small>${icon('chev')}</button><div class="settings-row"><a href="https://meetbookish.com/terms/" target="_blank" rel="noopener">House rules and terms</a><a class="settings-privacy" href="https://meetbookish.com/privacy/" target="_blank" rel="noopener">Privacy</a>${icon('chev')}</div><a class="settings-row" href="mailto:hello@meetbookish.com"><span>Help</span><small>hello@meetbookish.com</small>${icon('chev')}</a><button id="delete-account" class="settings-row danger"><span>Delete my account</span>${icon('chev')}</button></div><div class="settings-session"><button id="sign-out" class="text-button">Sign out</button><p class="small settings-note">Your memberships, ratings, and votes sync with Bookish. Saved books and device reminders stay on this device.</p></div></div>`;
  if(page==='profile')return heading('Your account','Name and city.')+form('account-profile',label('Display name','display_name',account?.display_name,'required minlength="2" maxlength="50"')+label('Home city, optional','home_city',account?.home_city||'','maxlength="80"')+submit('Save my details'));
@@ -403,7 +411,7 @@ function renderHome(){
  return (tabHome==='members'?'':`${empty?'':`<div class="room-tabs ${tabHome==='tea'?'tea-sections':''}" role="group" aria-label="Club sections">${(['tea','home','meet','votes']).map(t=>`<button data-room-tab="${t}" aria-pressed="${tabHome===t}">${t==='manage'?'Host desk':t==='tea'?'Bookmarks':t==='home'?'Book':t==='votes'?'Vote':t[0].toUpperCase()+t.slice(1)}</button>`).join('')}</div>`}`)+(
 
  tabHome==='members'?`<section class="room-members">${isHost()?renderRequests():''}<h2>${home!.members.length} ${home!.members.length===1?'member':'members'}</h2><ul class="member-list community-card">${home!.members.map((m,i)=>`<li>${avatar(m.display_name,i)}<div class="member-info"><strong>${safeName(m.display_name)}${m.user_id===client.user!.id?' (you)':''}</strong><p class="small">${esc(m.role==='member'?'Joined in '+new Date(m.joined_at).toLocaleDateString([],{month:'long',timeZone:'UTC'}):titleCase(m.role))}</p></div>${m.user_id!==client.user!.id?controls('member',m.user_id,m.display_name):'<span class="member-you">You</span>'}</li>`).join('')}</ul>${art('wave','members-art')}</section>`:
- tabHome==='tea'&&home!.current_book?teaView(home!.current_book,takes,teaError||readingError,teaMore,reading,signature()):tabHome==='votes'?renderVotes():tabHome==='manage'&&isHost()?renderManage():tabHome==='meet'?nightLinks(home!)+renderMeetings():home!.current_book?readingView(home!.current_book,reading,readingError,client.user!.id)+`<div class="book-library-links"><button id="rate-book">Rate the book</button><button id="our-shelf">Our shelf</button></div>`+`<section class="community-card room-safety"><h2>Keep the table kind</h2><p>Respect each reader, and keep meeting details private.</p>${controls('club',c.id,c.name)}</section>`:`<section class="empty-club-home"><div class="empty-club-art">${art('tea','')}</div><h2>A fresh chapter awaits.</h2><p>${isHost()?'Your people have a place. Choose your first book, start a vote, or set a date to gather.':'Your reading room is ready. The host will share your first book and club night here.'}</p>${isHost()?'<button class="primary" data-room-tab="manage">Choose our first book</button>':'<button class="primary" data-room-tab="members">Meet the readers</button>'}</section>`);
+ tabHome==='tea'&&home!.current_book?teaView(home!.current_book,takes,teaError||readingError,teaMore,reading,signature(),lastLeft):tabHome==='votes'?renderVotes():tabHome==='manage'&&isHost()?renderManage():tabHome==='meet'?nightLinks(home!)+renderMeetings():home!.current_book?readingView(home!.current_book,reading,readingError,client.user!.id)+`<div class="book-library-links"><button id="rate-book">Rate the book</button><button id="our-shelf">Our shelf</button></div>`+`<section class="community-card room-safety"><h2>Keep the table kind</h2><p>Respect each reader, and keep meeting details private.</p>${controls('club',c.id,c.name)}</section>`:`<section class="empty-club-home"><div class="empty-club-art">${art('tea','')}</div><h2>A fresh chapter awaits.</h2><p>${isHost()?'Your people have a place. Choose your first book, start a vote, or set a date to gather.':'Your reading room is ready. The host will share your first book and club night here.'}</p>${isHost()?'<button class="primary" data-room-tab="manage">Choose our first book</button>':'<button class="primary" data-room-tab="members">Meet the readers</button>'}</section>`);
 }
 function upcomingMeetings(){return (home?.meetings||[]).filter(m=>m.status!=='cancelled'&&new Date(m.starts_at).getTime()>=Date.now()).sort((a,b)=>new Date(a.starts_at).getTime()-new Date(b.starts_at).getTime());}
 function meetingRoomArt(day:number){
@@ -439,9 +447,12 @@ let teaError='',readingError='',featureError='',teaMore=false,replyMore=false;
 let notifications:ClubNotification[]=[],notificationMore=false,reports:any[]=[],reportsError='';
 let meetingDetails:Record<string,any>={},meetingErrors:Record<string,string>={},editingMeeting:any=null,remindersEnabled:boolean|null=null;
 let card:Record<string,any>|null=null,actionBusy=false;
-let pendingMessage:{kind:'take'|'vote'|'meeting';id:string}|null=null;
+let pendingMessage:{kind:CardKind;id:string}|null=null;
+// The bookmark a card or link pointed to, and the one just left ahead of its writer's own page.
+let sealed:Sealed|null=null,sealedRead=0,lastLeft:{id:string;finish:boolean}|null=null,cardFinish=false;
+function leaveSealed(){sealedRead++;sealed=null;if(pendingMessage?.kind==='bookmark')pendingMessage=null;}
 const readingRequest=new ReadingRequest();
-function clearFeatures(){library=null;recommendations=[];libraryError='';ratingBook=null;threadResource=undefined;reading=null;takes=[];replies=[];thread=null;replyParent=null;teaError='';readingError='';featureError='';teaMore=false;replyMore=false;notifications=[];reports=[];reportsError='';meetingDetails={};meetingErrors={};editingMeeting=null;remindersEnabled=null;card=null;}
+function clearFeatures(){lastLeft=null;library=null;recommendations=[];libraryError='';ratingBook=null;threadResource=undefined;reading=null;takes=[];replies=[];thread=null;replyParent=null;teaError='';readingError='';featureError='';teaMore=false;replyMore=false;notifications=[];reports=[];reportsError='';meetingDetails={};meetingErrors={};editingMeeting=null;remindersEnabled=null;card=null;}
 function requiredReason(reason:string){if(!reason)throw Error('Tell us why you’re reporting this content.');return reason;}
 async function loadLibrary(){const scope=privateScope();libraryError='';try{const result=await fetchLibrary((name,args)=>client.rpc(name,args),scope.club!);if(scopeMatches(scope))library=result;}catch{if(!client.user)throw Error('Your session ended. Sign in again to continue.');if(!scopeMatches(scope))return;library=null;libraryError='Our shelf could not load. Check your connection, and try again.';}}
 async function loadRecommendations(){const scope=privateScope();libraryError='';try{const result=await fetchRecommendations((name,args)=>client.rpc(name,args),scope.club!);if(scopeMatches(scope))recommendations=result;}catch{if(!client.user)throw Error('Your session ended. Sign in again to continue.');if(!scopeMatches(scope))return;recommendations=[];libraryError='The next reads could not load. Check your connection, and try again.';}}
@@ -468,7 +479,7 @@ async function loadTea(append=false){
  try{
   const result=await bookmarkPage(scope.club!,book,null,append?takes.length:0);
   if(request!==teaRead||!scopeMatches(scope)||book!==teaBook()?.id)return;
-  takes=result.items;teaMore=result.more;
+  takes=result.items;teaMore=result.more;if(takes.some(t=>t.id===lastLeft?.id))lastLeft=null;
  }catch{
   if(request!==teaRead||scope.generation!==privateGeneration)return;
   if(!client.user)throw Error('Your session ended. Sign in again to continue.');
@@ -492,8 +503,41 @@ async function loadMeetings(){const scope=privateScope();await Promise.all(upcom
 async function loadReports(){if(!isHost())return;const scope=privateScope();try{const result=await client.rpc('bookish_bookmark_reports',{p_club:scope.club});if(scopeMatches(scope)){reports=result;reportsError='';}}catch{if(scope.generation!==privateGeneration)return;if(!client.user)throw Error('Your session ended. Sign in again to continue.');reports=[];reportsError='The report queue could not load.';}}
 async function loadPreferences(){const scope=privateScope();remindersEnabled=null;if(!home)return;const rows=await client.read('bookish_members',`select=meeting_reminders&club_id=eq.${encodeURIComponent(scope.club!)}&user_id=eq.${encodeURIComponent(scope.user!)}`);if(scopeMatches(scope))remindersEnabled=rows[0]?.meeting_reminders??true;}
 async function loadNotifications(append=false){const scope=privateScope();const rows:ClubNotification[]=await client.rpc('bookish_club_notices',{p_limit:50,p_offset:append?notifications.length:0});if(!scopeMatches(scope))return;const safe=rows.filter(n=>n.kind!=='new_take');notifications=append?[...notifications,...rows.filter(r=>!notifications.some(n=>n.id===r.id))]:safe;notificationMore=rows.length===50;}
-const featureIDs=['open-menu','club-privacy','our-shelf','up-next','rate-book','widgets','refresh-library','new-take','cancel-take','reply-take','refresh-tea','more-tea','more-replies','log-page','share-reading','refresh-reading','open-notifications','more-notifications','mark-all-read','club-reminders','refresh-preferences','refresh-reports','send-message-card','send-imessage-card','open-message-club','refresh-meetings'];
-function featureHandles(b:HTMLElement){return featureIDs.includes(b.id)||!!(b.dataset.sip||b.dataset.thread||b.dataset.pageStep||b.dataset.rsvp||b.dataset.claim||b.dataset.editMeeting||b.dataset.cancelMeeting||b.dataset.moderate||b.dataset.notification||b.dataset.cardKind||b.dataset.messageClub||b.dataset.roomNav||b.dataset.rateBook||b.dataset.suggestBook||b.dataset.ratingAction);}
+const featureIDs=['open-menu','club-privacy','our-shelf','up-next','rate-book','widgets','refresh-library','new-take','cancel-take','reply-take','refresh-tea','more-tea','more-replies','log-page','share-reading','refresh-reading','open-notifications','more-notifications','mark-all-read','club-reminders','refresh-preferences','refresh-reports','send-message-card','send-imessage-card','open-message-club','refresh-meetings','retry-sealed'];
+function featureHandles(b:HTMLElement){return featureIDs.includes(b.id)||!!(b.dataset.seal||b.dataset.sip||b.dataset.thread||b.dataset.pageStep||b.dataset.rsvp||b.dataset.claim||b.dataset.editMeeting||b.dataset.cancelMeeting||b.dataset.moderate||b.dataset.notification||b.dataset.cardKind||b.dataset.messageClub||b.dataset.roomNav||b.dataset.rateBook||b.dataset.suggestBook||b.dataset.ratingAction);}
+const unsendable:Record<string,string>={
+ gone:'This bookmark is no longer in your club, so it can’t be sent anymore.',
+ outside:'You’re not in this club anymore, so this bookmark can’t be sent.',
+ past:'Your club has finished that read, so this bookmark can’t be sent anymore.',
+};
+// Whether your own bookmark can go out right now. A withdrawn one clears its preview and says why.
+// Null means the reader has already moved on, so nothing should happen.
+async function sendable(id:string):Promise<any>{
+ const from=page;let mark:any;
+ try{mark=await client.rpc('bookish_sealed_bookmark',{p_id:id});}
+ catch(e){
+  if(!client.user)throw e;
+  if(page!==from)return null;
+  throw Error('We couldn’t check on your bookmark, so nothing was sent. Check your connection, then try again.');
+ }
+ if(page!==from)return null;
+ if(mark?.mine&&['open','sealed'].includes(mark.state))return mark;
+ const why=unsendable[mark?.state]||'This bookmark can’t be sent anymore.';
+ card=null;if(lastLeft?.id===id)lastLeft=null;page='home';tabHome='tea';
+ try{
+  if(mark?.state==='outside')await reload();
+  else if(mark?.state==='past')await openHome(home!.club.id);
+  else await loadTea();
+ }catch(e){
+  if(!client.user)throw e;
+  takes=[];teaError='We couldn’t load your bookmarks. Check your connection and try again.';
+ }
+ if(!home){
+  page=null;const d=document.querySelector<HTMLDialogElement>('#detail');if(d){delete d.dataset.community;d.close();}
+  redraw();toast(why);return null;
+ }
+ throw Error(why);
+}
 async function featureClick(b:HTMLElement){
  if(!featureHandles(b))return false;if(actionBusy)return true;actionBusy=true;featureError='';b.setAttribute('aria-busy','true');
  try{
@@ -543,9 +587,16 @@ async function featureClick(b:HTMLElement){
   if(b.dataset.cancelMeeting){const m=home!.meetings.find(m=>m.id===b.dataset.cancelMeeting);await client.rpc('bookish_edit_meeting',{p_meeting:m.id,p_starts:m.starts_at,p_title:m.title,p_location:m.location,p_stop:m.stop_page??null,p_cancel:true});await openHome(home!.club.id);tabHome='meet';await loadMeetings();show();toast('The gathering is cancelled.');}
   if(id==='refresh-reports'){await loadReports();show();}
   if(b.dataset.moderate){await client.rpc('bookish_moderate_bookmark',{p_take:b.dataset.moderate,p_action:b.dataset.action});await loadReports();await loadTea();show();}
+  if(id==='retry-sealed'&&sealed)await openBookmark(sealed.id);
+  if(b.dataset.seal){
+   const mark=await sendable(b.dataset.seal);
+   if(mark){card={kind:'bookmark',id:b.dataset.seal,from:mark.from,sealed:true};cardFinish=mark.finish_only===true;page='card';show();}
+  }
   if(b.dataset.cardKind&&b.dataset.cardKind!=='take'){card=await client.rpc('bookish_message_card',{p_kind:b.dataset.cardKind,p_id:b.dataset.cardId});page='card';show();}
-  if(id==='send-imessage-card'&&isIOS&&card)await MessageCards.share({card});
-  if(id==='send-message-card'&&card){const resource=new URL(messageLink(card.kind,card.id));try{await shareCard(card.kind,`https://meetbookish.com/app/#message=${card.kind}/${resource.pathname.split('/').pop()}`);toast('Card link ready for your group chat.');}catch(e){if(!isShareCancellation(e))throw e;}}
+  // The preview can sit open while the bookmark is taken back, so ask again right before anything goes out.
+  if(['send-imessage-card','send-message-card'].includes(id)&&card?.kind==='bookmark'&&!await sendable(card.id))return true;
+  if(id==='send-imessage-card'&&isIOS&&card){const sent=await MessageCards.share({card});if(sent?.status==='failed')throw Error('Messages couldn’t send it. Try again, or share a link.');if(sent?.status==='sent'&&card.kind==='bookmark')toast('Sent, and still sealed.');}
+  if(id==='send-message-card'&&card){const resource=new URL(messageLink(card.kind,card.id));try{await shareCard(card.kind,`https://meetbookish.com/app/#message=${card.kind}/${resource.pathname.split('/').pop()}`,card.from);toast('Card link ready for your group chat.');}catch(e){if((e as Error)?.name==='NotAllowedError')throw Error('That took a moment. Tap once more to share it.');if(!isShareCancellation(e))throw e;}}
   if(b.dataset.messageClub){await openHome(b.dataset.messageClub);await followLink();}
  }catch(e){featureError=(e as Error).message;if(!client.user)community.recoverAuth();else{if(page==='thread'){thread=null;replies=[];replyParent=null;}show();}}finally{actionBusy=false;b.removeAttribute('aria-busy');}
  return true;
@@ -554,10 +605,11 @@ async function featureSubmit(f:HTMLFormElement,values:FormData,get:(n:string)=>s
  if(f.id==='room-take'){
   const scope=privateScope(),parent=replyParent;
   const payload=takePayload(home!.club.id,teaBook().id,get('body'),Number(get('page')),signature(),values.has('different')||!!reading?.different_edition,parent?.id||null);
-  await client.rpc('bookish_leave_bookmark',payload);
+  const left=await client.rpc('bookish_leave_bookmark',payload);
   if(!scopeMatches(scope))return true;
   delete drafts[draftKey(f.id)];
   replyParent=null;
+  if(!parent)lastLeft=left?.id?{id:left.id,finish:payload.p_different}:null;
   await loadTea();
   if(!scopeMatches(scope))return true;
   page='home';tabHome='tea';
@@ -567,10 +619,10 @@ async function featureSubmit(f:HTMLFormElement,values:FormData,get:(n:string)=>s
     if(thread){await loadReplies();page='thread';}
    }catch{thread=null;replies=[];teaError='Your reply was saved. Refresh to read the conversation.';}
   }
-  if(scopeMatches(scope)){show();toast(payload.p_page>(reading?.my_page||0)&&!reading?.my_finished?'Saved. It opens when you reach that page.':parent?'Reply posted.':'Bookmark posted.');}
+  if(scopeMatches(scope)){show();toast(!reading?.my_finished&&payload.p_different?'Saved. It opens when you finish the book.':payload.p_page>(reading?.my_page||0)&&!reading?.my_finished?'Saved. It opens when you reach that page.':parent?'Reply posted.':'Bookmark posted.');}
   return true;
  }
- if(f.id==='room-reading'){const payload=readingRequest.values(home!.club.id,home!.current_book.id,Number(get('page')),values.has('finished'),values.has('dnf'),values.has('different'));await client.rpc('bookish_log_bookmark_page',{...payload,p_different:values.has('different')});readingRequest.clear();delete drafts[draftKey(f.id)];await Promise.all([loadReading(),loadTea()]);page='home';tabHome='tea';show();toast('Your page is saved.');return true;}
+ if(f.id==='room-reading'){const payload=readingRequest.values(home!.club.id,home!.current_book.id,Number(get('page')),values.has('finished'),values.has('dnf'),values.has('different'));await client.rpc('bookish_log_bookmark_page',{...payload,p_different:values.has('different')});readingRequest.clear();delete drafts[draftKey(f.id)];await Promise.all([loadReading(),loadTea()]);if(sealed){await openBookmark(sealed.id,true);return true;}page='home';tabHome='tea';show();toast('Your page is saved.');return true;}
  if(f.id==='room-bring'||f.id.startsWith('room-bring-')){await client.rpc('bookish_add_bring_item',{p_meeting:get('meeting'),p_label:get('label')});delete drafts[draftKey(f.id)];await loadMeetings();show();return true;}
  return false;
 }
@@ -602,7 +654,8 @@ function featureBody():string|null{
   ${replies.length?'<h2>Replies</h2>':''}${replies.map(r=>takeCard(r,signature())).join('')}
   ${replyMore?'<button id="more-replies" class="secondary">More replies</button>':''}</div>`;
  if(page==='notifications')return notificationsView(notifications,notificationMore);
- if(page==='card')return cardView();
+ if(page==='sealed')return sealed?sealedView(sealed,{page:sealed.club_id&&!reading?.my_finished?reading?.my_page:undefined,home:!!home,club:clubs[0]?.id,email:client.user?.email}):'';
+ if(page==='card')return card?.kind==='bookmark'?sealedCardView(card.from,isIOS,cardFinish):cardView();
  if(page==='message')return `<h1>Open your reading room.</h1><p>${clubs.length?'Choose your club to open your reading room. Your bookmark and club access still apply.':'Your club cards start here.'}</p>${clubs.map(c=>`<button class="secondary" data-message-club="${esc(c.id)}">${esc(c.name)}</button>`).join('')||'<p>You’re not in a club yet. Join with a code from its host, or start your own.</p><button id="redeem-invite" class="primary">I have an invite code</button><button id="create-club" class="secondary">Start a club</button>'}`;
  return null;
 }
@@ -612,7 +665,49 @@ function renderReports(){return `<section class="host-reports"><h2>Keep the tabl
 function cardView(){if(!card||card.kind==='take')return '';return `<p class="small">Share a link in any group chat. Club members can open it on iPhone, Android, or the web.</p><div class="message-card-preview">${card.kind==='meeting'?`<p class="eyebrow">Club night</p><h2>${esc(card.title)}</h2><p>${esc(new Date(card.starts_at).toLocaleString([],{dateStyle:'medium',timeStyle:'short'}))}</p><div class="card-counts">Yes · ${card.counts.yes} &nbsp; Maybe · ${card.counts.maybe} &nbsp; Can’t · ${card.counts.cant}</div><p>${card.open_items.map((i:any)=>esc(i.label)).join(', ')||'The bring list is covered.'}</p><footer>Are you coming?<small>Address for members only</small></footer>`:`<p class="eyebrow">Our next read</p><h2>Pick the next book.</h2>${card.options.map((o:any)=>`<div class="card-vote">${bookCover(o.book_id,bookTitle(o.book_id))}<strong>${esc(bookTitle(o.book_id))}</strong><span>${o.ballots}</span></div>`).join('')}<footer>Tap to choose a book<small>Votes are anonymous.</small></footer>`}</div><button id="send-message-card" class="primary">${icon('share')} Share card link</button>${isIOS?'<button id="send-imessage-card" class="secondary">Send an iMessage card</button>':''}<p class="small">Meeting addresses and individual votes stay inside your club.</p>`;}
 // A finished vote or a welcome shows first. Its button then goes on to where the link pointed.
 async function followLink(){if(page==='winner'||page==='approved')return;if(widgetIntent)applyWidgetIntent();else if(pendingMessage)await openMessageTarget();}
-async function openMessageTarget(){if(!pendingMessage)return;const m=pendingMessage;if(m.kind==='take'){pendingMessage=null;return;}await client.rpc('bookish_message_card',{p_kind:m.kind,p_id:m.id});if(m.kind==='meeting'){const detail=await client.rpc('bookish_meeting_detail',{p_meeting:m.id});if(detail.club_id!==home!.club.id)throw Error('Choose the club for this gathering.');meetingDetails[m.id]=detail;tabHome='meet';page='home';show();}else{if(!home!.votes.some(v=>v.id===m.id))throw Error('Choose the club for this vote.');tabHome='votes';page='home';show();}pendingMessage=null;}
+async function openMessageTarget(){if(!pendingMessage)return;const m=pendingMessage;if(m.kind==='bookmark'){await openBookmark(m.id);return;}await client.rpc('bookish_message_card',{p_kind:m.kind,p_id:m.id});if(m.kind==='meeting'){const detail=await client.rpc('bookish_meeting_detail',{p_meeting:m.id});if(detail.club_id!==home!.club.id)throw Error('Choose the club for this gathering.');meetingDetails[m.id]=detail;tabHome='meet';page='home';show();}else{if(!home!.votes.some(v=>v.id===m.id))throw Error('Choose the club for this vote.');tabHome='votes';page='home';show();}pendingMessage=null;}
+// A card or a link only names a bookmark. The server says where it stands for this reader, and its
+// words come from the same feed as every other bookmark, so tapping a card can't open it early.
+async function openBookmark(id:string,here=false){
+ const request=++sealedRead,logged=here;
+ pendingMessage={kind:'bookmark',id};
+ const settle=(next:Sealed)=>{sealed=next;if(next.state!=='outside')pendingMessage=null;page='sealed';show();if(logged&&next.state!=='offline')toast('Your page is saved.');};
+ // A club still loading behind the tap must not draw itself over the bookmark.
+ if(!here){privateGeneration++;sealed={id,state:'opening'};page='sealed';show();}
+ try{
+  if(!here)await reload();
+  // The app coming back to the front can refresh the feed halfway through, so look again before giving up.
+  for(let tries=0;tries<3;tries++){
+   const mark=await client.rpc('bookish_sealed_bookmark',{p_id:id});
+   if(request!==sealedRead)return;
+   if(!mark?.state)break;
+   if(!mark.club_id)return settle({...mark,id});
+   if(!here||home?.club.id!==mark.club_id){
+    await openHome(mark.club_id);
+    if(request!==sealedRead)return;
+    if(home?.club.id!==mark.club_id)break;
+    here=true;
+    // A welcome or a finished vote shows first. Its button comes back to followLink.
+    if(['winner','approved'].includes(page!)){sealed=null;return;}
+   }
+   if(mark.state!=='open')return settle({...mark,id});
+   const found=teaBook()?await fetchTake({id,parent_id:null}):null;
+   if(request!==sealedRead)return;
+   if(!found)continue;
+   thread=found;threadResource={id,parent_id:null};
+   await loadReplies();
+   if(request!==sealedRead)return;
+   if(thread?.id!==id)continue;
+   leaveSealed();page='thread';show();if(logged)toast(`You made it. ${mark.mine?'Your':mark.from+'’s'} bookmark is open.`);
+   return;
+  }
+  settle({id,state:'offline'});
+ }catch{
+  if(request!==sealedRead)return;
+  if(client.user)return settle({id,state:'offline'});
+  if(!community.recoverAuth()){sealed=null;afterAuth='message';page='auth';codeSent=false;show();}
+ }
+}
 function meetingControls(m:any,index=0){const detail=meetingDetails[m.id];return `<div class="bring-list"><div class="section-title"><h3>The bring list</h3>${spot('tea',28)}</div><div class="bring-panel">${detail.bring_items.map((item:any)=>`<div class="bring-item"><img class="bring-spot" src="${appAsset('v3/bring-'+(/wine|red|white/i.test(item.label)?'wine':/cheese/i.test(item.label)?'cheese':/sweet|cookie/i.test(item.label)?'cookie':'pretzel')+'.png')}" alt=""><span><strong>${esc(item.label)}</strong><small>${item.claimed?esc(item.claimed_by===client.user!.id?'You':item.display_name||'Claimed by a reader'):'Still open'}</small></span>${item.claimed&&item.claimed_by!==client.user!.id?`<span class="bring-owner">${esc(item.display_name||'Claimed')}</span>`:''}${!item.claimed||item.claimed_by===client.user!.id?`<button class="text-button" data-claim="${esc(item.id)}" data-release="${item.claimed}">${item.claimed?'Release':'I’ll bring it'}</button>`:icon('check')}</div>`).join('')||'<p class="small">A book and your company are plenty.</p>'}${isHost()?`<details class="bring-add"><summary class="text-button">+ Add an item</summary><form id="${index===0?'room-bring':'room-bring-'+esc(m.id)}"><input type="hidden" name="meeting" value="${esc(m.id)}"><label><span class="field-label">Add to the bring list</span><input name="label" required maxlength="100" placeholder="Wine, snacks, or something sweet"></label>${submit('Add item')}</form></details>`:''}</div></div>`;}
 function roomNavigation(){return `<nav class="room-bottom-nav" hidden aria-label="Main navigation">${[['club','Club'],['near','Near me'],['read','Read next'],['saved','Saved'],['me','Me']].map(([tab,title])=>`<button ${tab==='club'?'id="community-close" aria-current="page"':''} data-room-nav="${tab}">${icon(tab)}<span>${title}</span></button>`).join('')}</nav>`;}
 async function fetchTake(target:{id:string;parent_id:string|null}):Promise<Take|null>{const scope=privateScope(),book=teaBook().id,request=teaRead;for(let offset=0;offset<=10000;offset+=100){const rows:Take[]=await client.rpc('bookish_bookmarks',{p_club:home!.club.id,p_book:book,p_parent:target.parent_id,p_limit:100,p_offset:offset});if(!scopeMatches(scope)||request!==teaRead)return null;const found=rows.find(t=>signed(t)&&t.id===target.id);if(found)return found;if(rows.length<100)break;}return null;}

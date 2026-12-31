@@ -51,10 +51,10 @@ for(const platform of ['ios','android'])for(const kind of ['meeting','vote'])tes
  }
  assert.ok(!JSON.stringify(x.shares).includes('neighborhood library'),'Private meeting locations stay in Bookish');
 });
-test('A signed bookmark has no share button, card, or link out of the club',async t=>{
+test('A friend’s bookmark is not yours to send, and an old take link goes nowhere',async t=>{
  const x=await launch('ios','host');t.after(()=>x.dom.window.close());
  await x.click('[data-room-tab=tea]');assert.ok(x.el('.bookmark-note'));
- assert.equal(x.w.document.querySelector('[data-card-kind=take]'),null);
+ assert.equal(x.w.document.querySelector('[data-card-kind=take],[data-seal]'),null);
  await x.ui.openMessage('bookish://message/take/70000000-0000-4000-8000-000000000001');
  assert.ok(x.notices.some(s=>/unavailable/i.test(s)));assert.equal(x.shares.length+x.cards.length,0);
 });

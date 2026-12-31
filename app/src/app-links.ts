@@ -7,7 +7,7 @@ export function appLink(value:string):AppLink|null {
     if(url.protocol!=='https:'||url.hostname!=='meetbookish.com'||url.port||url.username||url.password)return null;
     const hash=decodeURIComponent(url.hash.slice(1));
     if(/^\/app\/?$/.test(url.pathname)){
-      const message=/^message=(take|vote|meeting)\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(hash);
+      const message=/^message=(take|bookmark|vote|meeting)\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(hash);
       if(message)return {kind:'message',url:`bookish://message/${message[1].toLowerCase()}/${message[2]}`};
       const invite=/^invite=([A-Z0-9]{6,12})$/i.exec(hash);
       return invite?{kind:'invite',code:invite[1].toUpperCase()}:null;

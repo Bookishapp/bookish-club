@@ -55,7 +55,7 @@ export async function requestJSON(url:string,options:{method:string;body?:unknow
  const raw=await r.text();return {ok:r.ok,status:r.status,data:r.ok&&raw?JSON.parse(raw):decode(raw)};
 }
 
-export const MessageCards=registerPlugin<{share(o:{card:Record<string,unknown>}):Promise<void>;saveCalendar(o:{content:string;fileName:string}):Promise<void>;updateWidgets(o:{snapshot:Record<string,unknown>}):Promise<void>;clearWidgets():Promise<void>}>('BookishMessages');
+export const MessageCards=registerPlugin<{share(o:{card:Record<string,unknown>}):Promise<{status?:string}|void>;saveCalendar(o:{content:string;fileName:string}):Promise<void>;updateWidgets(o:{snapshot:Record<string,unknown>}):Promise<void>;clearWidgets():Promise<void>}>('BookishMessages');
 export async function requestText(url:string,headers:Record<string,string>){
  if(isNative){const r=await CapacitorHttp.request({url,method:'GET',headers,responseType:'text',connectTimeout:12000,readTimeout:15000});return {ok:r.status>=200&&r.status<300,status:r.status,data:r.data};}
  const r=await fetch(url,{method:'GET',headers,cache:'no-store',signal:AbortSignal.timeout(15000)});return{ok:r.ok,status:r.status,data:await r.text()};
@@ -78,9 +78,9 @@ export function isShareCancellation(error:unknown){
  const e=error as {name?:string;message?:string}|null;
  return e?.name==='AbortError'||typeof e?.message==='string'&&/^Share cancel(?:ed|led)\.?$/i.test(e.message);
 }
-export async function shareCard(kind:'take'|'vote'|'meeting',url:string){
+export async function shareCard(kind:'bookmark'|'vote'|'meeting',url:string,from=''){
  const copy={
-  take:{title:'The Tea on Bookish',text:'A sealed book take is waiting in Bookish.',dialogTitle:'Share a sealed take'},
+  bookmark:{title:'A sealed bookmark on Bookish',text:`${from} left you a sealed bookmark. It opens in Bookish when you get there.`,dialogTitle:'Send a sealed bookmark'},
   vote:{title:'Our next read on Bookish',text:'Open Bookish to choose our next book.',dialogTitle:'Share a book vote'},
   meeting:{title:'Bookish club night',text:'Open Bookish to RSVP and see the bring list.',dialogTitle:'Share club night'},
  }[kind];

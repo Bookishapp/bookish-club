@@ -35,8 +35,11 @@ func untrustedURL(_ state: MessageState, edit: (inout [String: Any]) -> Void) th
     return URL(string: "https://meetbookish.com/imessage/v1#payload=" + payload)!
 }
 
-let teaJSON = """
-{"kind":"take","id":"11111111-1111-4111-8111-111111111111","page":388,"did_not_finish":false,"sealed":true,"label":"Anonymous","body":"PRIVATE BODY","author_id":"PRIVATE AUTHOR","book":{"id":"fourth","title":"Fourth Wing","cover_url":"https://private.invalid/secret","author":"PRIVATE AUTHOR"}}
+let markJSON = """
+{"kind":"bookmark","id":"11111111-1111-4111-8111-111111111111","from":"Iris","sealed":true,"mine":true,"state":"open","page":388,"club_id":"PRIVATE CLUB","body":"PRIVATE BODY","author_id":"PRIVATE AUTHOR","book":{"id":"fourth","title":"PRIVATE BOOK","cover_url":"https://private.invalid/secret"}}
+"""
+let oldTakeJSON = """
+{"kind":"take","id":"11111111-1111-4111-8111-111111111111","page":388,"did_not_finish":false,"sealed":true,"label":"Anonymous","book":{"id":"fourth","title":"Fourth Wing"}}
 """
 
 let tests: [(String, () throws -> Void)] = [
@@ -88,34 +91,43 @@ let tests: [(String, () throws -> Void)] = [
     ("resource links reject encoded route aliases", {
         try expectThrows({ _ = try MessageResource.decode(url: URL(string: "https://meetbookish.com/imessage/v2/%74ake/11111111-1111-4111-8111-111111111111")!) }, "Encoded route alias was accepted")
     }),
-    ("server Tea strips body, identity, and remote image fields before sharing", {
-        let card = try ServerMessageCard.decode(data: Data(teaJSON.utf8))
+    ("a sealed bookmark keeps the name on it and nothing else", {
+        let card = try ServerMessageCard.decode(data: Data(markJSON.utf8))
         let output = String(data: try JSONEncoder().encode(card), encoding: .utf8)!
-        for forbidden in ["PRIVATE", "body", "author", "cover_url", "secret"] {
+        for forbidden in ["PRIVATE", "body", "author", "cover_url", "secret", "page", "388", "book\"", "club"] {
             try expect(!output.contains(forbidden), "Unsafe field survived allowlisting: " + forbidden)
         }
-        try expect(card.title == "Fourth Wing" && card.pageMarker == "p. 388", "Safe Tea metadata was lost")
-        try expect(card.summary.contains("Sealed"), "Tea preview did not stay sealed")
+        for shown in [card.title, card.summary] {
+            try expect(!shown.contains("388") && !shown.contains("PRIVATE"), "The card gives something away: " + shown)
+        }
+        try expect(card.title == "Iris left you a bookmark", "The card lost who left it")
+        try expect(card.summary.contains("Sealed"), "The card does not say it is sealed")
+    }),
+    ("an old anonymous take never becomes a card, and its old link still opens the app", {
+        try expectThrows({ _ = try ServerMessageCard.decode(data: Data(oldTakeJSON.utf8)) }, "An anonymous take became a card")
+        try expectThrows({ _ = try ServerMessageCard.decode(data: Data(oldTakeJSON.replacingOccurrences(of: "\"kind\":\"take\"", with: "\"kind\":\"bookmark\"").utf8)) }, "An anonymous take was relabeled as a bookmark")
+        let old = try MessageResource.decode(url: URL(string: "https://meetbookish.com/imessage/v2/take/11111111-1111-4111-8111-111111111111")!)
+        try expect(old.appURL.absoluteString == "bookish://message/take/11111111-1111-4111-8111-111111111111", "An older card no longer opens the app")
     }),
     ("server links carry resource identifiers only and reject extra payloads", {
-        let card = try ServerMessageCard.decode(data: Data(teaJSON.utf8))
+        let card = try ServerMessageCard.decode(data: Data(markJSON.utf8))
         let url = card.resource.url
-        try expect(url.absoluteString == "https://meetbookish.com/imessage/v2/take/11111111-1111-4111-8111-111111111111", "Shared URL contains metadata or an access token")
+        try expect(url.absoluteString == "https://meetbookish.com/imessage/v2/bookmark/11111111-1111-4111-8111-111111111111", "Shared URL contains metadata or an access token")
         try expect(try MessageResource.decode(url: url) == card.resource, "Resource route did not round trip")
-        try expect(card.resource.appURL.absoluteString == "bookish://message/take/11111111-1111-4111-8111-111111111111", "Native app route differs")
+        try expect(card.resource.appURL.absoluteString == "bookish://message/bookmark/11111111-1111-4111-8111-111111111111", "Native app route differs")
         for suffix in ["?token=secret", "#body=secret", "/extra"] {
             try expectThrows({ _ = try MessageResource.decode(url: URL(string: url.absoluteString + suffix)!) }, "Resource route accepted extra payload")
         }
-        try expectThrows({ _ = try MessageResource.decode(url: URL(string: "https://evil.invalid/imessage/v2/take/11111111-1111-4111-8111-111111111111")!) }, "Foreign resource route was accepted")
+        try expectThrows({ _ = try MessageResource.decode(url: URL(string: "https://evil.invalid/imessage/v2/bookmark/11111111-1111-4111-8111-111111111111")!) }, "Foreign resource route was accepted")
     }),
-    ("server Tea rejects unsealed or inconsistent spoiler markers", {
-        for json in [teaJSON.replacingOccurrences(of: "\"sealed\":true", with: "\"sealed\":false"),
-                     teaJSON.replacingOccurrences(of: "\"page\":388", with: "\"page\":-1"),
-                     teaJSON.replacingOccurrences(of: "\"did_not_finish\":false", with: "\"did_not_finish\":true")] {
-            try expectThrows({ _ = try ServerMessageCard.decode(data: Data(json.utf8)) }, "Unsafe spoiler marker was accepted")
+    ("a bookmark card must be sealed and signed", {
+        for json in [markJSON.replacingOccurrences(of: "\"sealed\":true", with: "\"sealed\":false"),
+                     markJSON.replacingOccurrences(of: "\"from\":\"Iris\",", with: ""),
+                     markJSON.replacingOccurrences(of: "Iris", with: ""),
+                     markJSON.replacingOccurrences(of: "Iris", with: "Iris\\nPage 388"),
+                     markJSON.replacingOccurrences(of: "Iris", with: String(repeating: "x", count: 500))] {
+            try expectThrows({ _ = try ServerMessageCard.decode(data: Data(json.utf8)) }, "An unsafe bookmark card was accepted")
         }
-        let dnf = teaJSON.replacingOccurrences(of: "\"page\":388", with: "\"page\":null").replacingOccurrences(of: "\"did_not_finish\":false", with: "\"did_not_finish\":true")
-        try expect(try ServerMessageCard.decode(data: Data(dnf.utf8)).pageMarker == "DNF", "DNF marker was lost")
     }),
     ("server vote and meeting keep aggregates without members or addresses", {
         let vote = #"{"kind":"vote","id":"11111111-1111-4111-8111-111111111111","status":"open","closes_at":"2026-11-10T20:00:00Z","options":[{"option_id":"22222222-2222-4222-8222-222222222222","book_id":"pride","ballots":4,"voters":["PRIVATE"]}]}"#
@@ -128,9 +140,8 @@ let tests: [(String, () throws -> Void)] = [
         }
     }),
     ("server cards bound counts, size, text, and kind", {
-        for json in [teaJSON.replacingOccurrences(of: "\"kind\":\"take\"", with: "\"kind\":\"admin\""),
-                     teaJSON.replacingOccurrences(of: "Fourth Wing", with: String(repeating: "x", count: 200)),
-                     teaJSON.replacingOccurrences(of: "\"page\":388", with: "\"page\":true")] {
+        for json in [markJSON.replacingOccurrences(of: "\"kind\":\"bookmark\"", with: "\"kind\":\"admin\""),
+                     markJSON.replacingOccurrences(of: "\"from\":\"Iris\"", with: "\"from\":true")] {
             try expectThrows({ _ = try ServerMessageCard.decode(data: Data(json.utf8)) }, "Malformed card was accepted")
         }
         try expectThrows({ _ = try ServerMessageCard.decode(data: Data(repeating: 32, count: 65_537)) }, "Oversized envelope was accepted")

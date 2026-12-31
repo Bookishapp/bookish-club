@@ -2,7 +2,8 @@ import Foundation
 
 /// A resource route grants no access. The app must sign in and fetch fresh data.
 struct MessageResource: Equatable {
-    enum Kind: String, Codable { case take, vote, meeting }
+    // `take` still opens the app from an older card. Nothing makes a new one.
+    enum Kind: String, Codable { case take, bookmark, vote, meeting }
     let kind: Kind
     let id: UUID
     var url: URL { URL(string: "https://meetbookish.com/imessage/v2/\(kind.rawValue)/\(id.uuidString.lowercased())")! }
@@ -27,9 +28,9 @@ struct MessageResource: Equatable {
 enum ServerCardError: Error { case invalidCard }
 
 /// Only fields required to draw a safe transcript image survive decoding.
-/// No bearer session, feed body, author, ownership, location, or image URL is retained.
+/// No bearer session, feed body, page, book, ownership, location, or image URL is retained.
+/// A sealed bookmark keeps the name its reader signed, and nothing else about it.
 struct ServerMessageCard: Encodable {
-    struct Book: Codable { let id: String; let title: String }
     struct Option: Codable {
         let optionID: UUID; let bookID: String; let ballots: Int
         enum CodingKeys: String, CodingKey { case optionID = "option_id", bookID = "book_id", ballots }
@@ -38,10 +39,8 @@ struct ServerMessageCard: Encodable {
     struct OpenItem: Codable { let id: UUID; let label: String }
     let kind: MessageResource.Kind
     let id: UUID
-    let page: Int?
-    let didNotFinish: Bool?
+    let from: String?
     let sealed: Bool?
-    let book: Book?
     let status: String?
     let closesAt: String?
     let meetingTitle: String?
@@ -51,16 +50,15 @@ struct ServerMessageCard: Encodable {
     let openItems: [OpenItem]
 
     enum CodingKeys: String, CodingKey {
-        case kind, id, page, sealed, book, status, counts, options
-        case didNotFinish = "did_not_finish", closesAt = "closes_at", meetingTitle = "title"
+        case kind, id, from, sealed, status, counts, options
+        case closesAt = "closes_at", meetingTitle = "title"
         case startsAt = "starts_at", openItems = "open_items"
     }
     var resource: MessageResource { MessageResource(kind: kind, id: id) }
-    var title: String { book?.title ?? meetingTitle ?? "Pick the next book." }
-    var pageMarker: String { didNotFinish == true ? "DNF" : "p. \(page ?? 0)" }
+    var title: String { from.map { "\($0) left you a bookmark" } ?? meetingTitle ?? "Pick the next book." }
     var summary: String {
         switch kind {
-        case .take: return didNotFinish == true ? "Sealed. Finish the book to join the Tea." : "Sealed until your page allows. Open Bookish."
+        case .take, .bookmark: return "Sealed until you get there. Open Bookish."
         case .vote: return "\(options.reduce(0) { $0 + $1.ballots }) votes shared. Open Bookish to vote."
         case .meeting: return "\(counts?.yes ?? 0) yes, \(counts?.maybe ?? 0) maybe, and \(counts?.cant ?? 0) can't."
         }
@@ -89,13 +87,13 @@ extension ServerMessageCard: Decodable {
         id = try c.decode(UUID.self, forKey: .id)
         switch kind {
         case .take:
-            page = try c.decodeIfPresent(Int.self, forKey: .page)
-            didNotFinish = try c.decode(Bool.self, forKey: .didNotFinish)
+            // An old anonymous take never becomes a card here.
+            throw ServerCardError.invalidCard
+        case .bookmark:
             sealed = try c.decode(Bool.self, forKey: .sealed)
-            guard sealed == true,
-                  (didNotFinish == true && page == nil) || (didNotFinish == false && page != nil && (0...100_000).contains(page!)) else { throw ServerCardError.invalidCard }
-            book = try c.decode(Book.self, forKey: .book)
-            try Self.text(book!.title); try Self.text(book!.id, maximum: 160)
+            guard sealed == true else { throw ServerCardError.invalidCard }
+            from = try c.decode(String.self, forKey: .from)
+            try Self.text(from!, maximum: 400)
             status = nil; closesAt = nil; meetingTitle = nil; startsAt = nil; counts = nil; options = []; openItems = []
         case .vote:
             options = try c.decode([Option].self, forKey: .options)
@@ -107,7 +105,7 @@ extension ServerMessageCard: Decodable {
             status = try c.decode(String.self, forKey: .status)
             closesAt = try c.decode(String.self, forKey: .closesAt)
             guard ["open", "closed"].contains(status!), Self.date(closesAt!) != nil else { throw ServerCardError.invalidCard }
-            page = nil; didNotFinish = nil; sealed = nil; book = nil; meetingTitle = nil; startsAt = nil; counts = nil; openItems = []
+            from = nil; sealed = nil; meetingTitle = nil; startsAt = nil; counts = nil; openItems = []
         case .meeting:
             meetingTitle = try c.decode(String.self, forKey: .meetingTitle)
             try Self.text(meetingTitle!)
@@ -119,7 +117,7 @@ extension ServerMessageCard: Decodable {
             openItems = try c.decode([OpenItem].self, forKey: .openItems)
             guard openItems.count <= 100, Set(openItems.map { $0.id }).count == openItems.count else { throw ServerCardError.invalidCard }
             for item in openItems { try Self.text(item.label) }
-            page = nil; didNotFinish = nil; sealed = nil; book = nil; closesAt = nil; options = []
+            from = nil; sealed = nil; closesAt = nil; options = []
         }
     }
 }

@@ -23,6 +23,7 @@ final class ReviewController: UIViewController {
         super.viewDidLoad(); view.backgroundColor = .white
         if mode == "24" { widgets(); return }
         chrome()
+        if mode == "25" || mode == "26" { sealedBookmark(); return }
         if mode == "20" || mode == "21" { transcript() }
         else {
             bubble(mode == "22" ? "we need a next book before\nthursday" : "chapter 34. the proposal. I'm on\nthe floor", name:mode == "22" ? "Dee" : "Maya", y:176)
@@ -67,6 +68,25 @@ final class ReviewController: UIViewController {
         bubble(mode == "20" ? "tapped I'm in. cheese board is\nmine" : "sealed my take. you'll see it\nwhen you get there",name:mode == "20" ? "Kat" : "Priya",y:600)
         if mode == "20" { sticker("lunair-sticker-02-im-in",frame:CGRect(x:257,y:567,width:84,height:94)) }
         composer(y:758)
+    }
+    /// The production letter and the exact words the app gives Messages for a sealed bookmark.
+    private func sealedBookmark() {
+        let json = #"{"kind":"bookmark","id":"11111111-1111-4111-8111-111111111111","from":"Iris","sealed":true}"#
+        let sealed = try! ServerMessageCard.decode(data: Data(json.utf8))
+        bubble("I need you to get to this part\nimmediately", name: "Iris", y: 176)
+        let box = UIView(frame: CGRect(x: 12, y: 252, width: 290, height: 252))
+        box.backgroundColor = UIColor(white: 0.94, alpha: 1); box.layer.cornerRadius = 18; box.clipsToBounds = true; view.addSubview(box)
+        let art = UIImageView(image: ServerCardRenderer.image(for: sealed))
+        art.frame = CGRect(x: 12, y: 252, width: 290, height: 193); art.contentMode = .scaleAspectFit; view.addSubview(art)
+        label(sealed.title, frame: CGRect(x: 26, y: 453, width: 262, height: 20), size: 14)
+        label(sealed.summary, frame: CGRect(x: 26, y: 474, width: 262, height: 18), size: 12, color: .systemGray)
+        guard mode == "26" else { composer(y: view.bounds.height - 90); return }
+        // The panel Messages shows after that card is tapped.
+        let message = MSMessage(); message.url = sealed.resource.url
+        let panel = MessagesViewController(); addChild(panel)
+        panel.view.frame = CGRect(x: 0, y: 522, width: view.bounds.width, height: view.bounds.height - 522)
+        view.addSubview(panel.view); panel.didMove(toParent: self)
+        panel.didSelect(message, conversation: MSConversation())
     }
     private func bubble(_ text:String,name:String,y:CGFloat) {
         label(name,frame:CGRect(x:25,y:y-22,width:130,height:20),size:11,color:.systemGray)

@@ -10,6 +10,6 @@ test('opens only Bookish invite and club links, without navigating the WebView a
 
 test('opens shared Tea, vote, and meeting links as local app state',()=>{
  const id='70000000-0000-4000-8000-000000000003';
- for(const kind of ['take','vote','meeting']) assert.deepEqual(appLink(`https://meetbookish.com/app/#message=${kind}/${id}`),{kind:'message',url:`bookish://message/${kind}/${id}`});
+ for(const kind of ['take','bookmark','vote','meeting']) assert.deepEqual(appLink(`https://meetbookish.com/app/#message=${kind}/${id}`),{kind:'message',url:`bookish://message/${kind}/${id}`});
  assert.equal(appLink('https://meetbookish.com/app/#message=take/not-a-uuid'),null);
 });

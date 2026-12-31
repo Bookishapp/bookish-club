@@ -3,7 +3,7 @@ import { icon, spot, art, bust } from './design.ts';
 import { bookCover } from './book-cover.ts';
 import { canSign, signed, takeCard } from './tea.ts';
 import type { Take, Reading, ClubNotification } from './tea.ts';
-export function teaView(book:any,takes:Take[],error:string,more:boolean,r:Reading|null,name:string){
+export function teaView(book:any,takes:Take[],error:string,more:boolean,r:Reading|null,name:string,left:{id:string;finish:boolean}|null=null){
  takes=takes.filter(signed);
  const waiting=!r?.my_finished&&(!r?.my_page||r.different_edition);
  const empty=waiting?(r?.different_edition?'Different edition? Bookmarks open when you log Finished.':'Log your page to open bookmarks as you read.'):
@@ -14,6 +14,7 @@ export function teaView(book:any,takes:Take[],error:string,more:boolean,r:Readin
    <button id="log-page">${r?.my_finished?'Finished':r?.my_page?'My page · '+r.my_page:'Log my page'}</button></div>
   </div>
   <div class="bookmark-greeting"><h2>${error?'Lost our place.':takes.length?'Look who’s here.':'Your bookmarks'}</h2>${bust('peek')}</div>
+  ${left&&!error?`<div class="bookmark-quiet" role="status">Your bookmark is saved. It opens here when you ${left.finish||r?.different_edition?'finish the book':'reach its page'}.<button class="bookmark-send" data-seal="${esc(left.id)}">${icon('lock')} Send sealed</button></div>`:''}
   <div class="tea-feed">${error?`<div class="bookmark-quiet" role="alert">${esc(error)}<button class="bookmark-action" id="refresh-tea">Try again</button></div>`:
     takes.slice(0,1).map(t=>takeCard(t,name)).join('')||`<div class="bookmark-quiet" role="status">${waiting?icon('lock'):icon('saved')} ${empty}</div>`}</div>
   <button id="new-take" class="bookmark-action">Leave my bookmark ${icon('plus')}</button>

@@ -142,7 +142,7 @@
 #detail[data-community=home] .floating-action{bottom:calc(90px + env(safe-area-inset-bottom))}
 
 /* The signed page, on the same painted wall as the book. */
-#detail[data-community]:has(.bookmark-room,.bookmark-compose,.bookmark-thread),
+#detail[data-community]:has(.bookmark-room,.bookmark-compose,.bookmark-thread,.sealed-page),
 #detail[data-community=rating],#detail[data-community=log]{
  --title:'Young Serif',Georgia,serif;
  overflow-wrap:anywhere;
@@ -246,3 +246,26 @@
 #detail[data-community] .bookmark-action#new-take svg{stroke-width:2.8}
 #detail[data-community=report] .keep-mine{width:100%}
 #detail[data-community=report] .delete-warning{font-size:1rem;margin:1rem 0 1.4rem}
+
+/* The sealed letter: the send button, the card preview, and where a card lands. */
+#detail[data-community]:has(.sealed-page){background-color:var(--wine);background-blend-mode:normal}
+#detail[data-community] .bookmark-send{
+ display:flex;align-items:center;justify-content:center;gap:.5rem;width:100%;min-height:3.25rem;margin:0 0 .7rem;
+ border-radius:2rem;background:var(--pink);color:var(--wine);font:800 1rem/1.35 var(--ui);padding:.75rem 1rem
+}
+#detail[data-community] .bookmark-quiet .bookmark-send{margin:1rem 0 0}
+.bookmark-thread .bookmark-send{margin-top:.2rem}
+.sealed-page{text-align:center;overflow-wrap:anywhere}
+.sealed-letter{position:relative;container-type:inline-size;margin:.4rem auto 1.6rem;max-width:24rem;filter:drop-shadow(0 14px 18px rgba(24,4,14,.42))}
+.sealed-letter img{display:block;width:100%;height:auto}
+#detail[data-community] .sealed-letter p{position:absolute;inset:11% 21% auto;margin:0;color:var(--wine);text-align:center}
+.sealed-letter small{display:block;font:800 3.9cqw/1.3 var(--ui);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sealed-letter strong{display:block;font:400 6.2cqw/1.25 var(--title);color:var(--ink);margin-top:.8cqw}
+.sealed-letter strong:first-child{margin-top:3.6cqw}
+#detail[data-community] .sealed-page>:is(h1,h2){font:400 1.65rem/1.16 var(--title);color:var(--paper);letter-spacing:0;margin:0 0 .8rem;text-align:center;text-wrap:balance}
+#detail[data-community] .sealed-page>h2{margin:.2rem 0 1.2rem}
+#detail[data-community] .sealed-page>p{font:600 1.02rem/1.5 var(--ui);color:var(--pinkS);max-width:23rem;margin:0 auto 1.5rem;text-wrap:pretty}
+#detail[data-community] .sealed-page>p a{color:var(--pink)}
+#detail[data-community] .sealed-page>.sealed-note{font-size:.88rem;margin:1.2rem auto 0}
+#detail[data-community] .sealed-link{display:flex;align-items:center;justify-content:center;gap:.45rem;min-height:44px;margin:.7rem auto 0;padding:.5rem 1rem;background:none;color:var(--pink);font:800 1rem/1.35 var(--ui)}
+#detail[data-community] .sealed-page .bookmark-action{gap:.5rem}

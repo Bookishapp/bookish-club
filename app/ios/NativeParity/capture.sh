@@ -28,7 +28,7 @@ xcrun simctl boot "$simulator"
 xcrun simctl bootstatus "$simulator" -b
 xcrun simctl status_bar "$simulator" override --time 9:41 --batteryState charged --batteryLevel 100
 xcrun simctl install "$simulator" "$app_dir"
-for mode in ${BOOKISH_NATIVE_CAPTURE_MODES:-20 21 22 23 24}; do
+for mode in ${BOOKISH_NATIVE_CAPTURE_MODES:-20 21 22 23 24 25 26}; do
   xcrun simctl launch --terminate-running-process "$simulator" com.meetbookish.v3parity "$mode"
   sleep 2
   xcrun simctl io "$simulator" screenshot "$build_dir/$mode.png" >/dev/null

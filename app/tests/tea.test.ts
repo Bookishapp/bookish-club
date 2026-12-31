@@ -23,5 +23,5 @@ test('reading log retries reuse the request ID until the values change',()=>{
  assert.throws(()=>r.values('c','b',13,true,true));r.clear();assert.notEqual(r.values('c','b',12,false,false).p_request,a.p_request);
 });
 test('message links contain only kind and resource identity',()=>{
- const id='10000000-0000-4000-8000-000000000001';assert.throws(()=>messageLink('take',id));assert.equal(messageLink('vote',id),'https://meetbookish.com/imessage/v2/vote/'+id);assert.throws(()=>messageLink('take','bad?token=secret'));
+ const id='10000000-0000-4000-8000-000000000001';assert.throws(()=>messageLink('take',id));for(const kind of ['bookmark','vote'] as const)assert.equal(messageLink(kind,id),`https://meetbookish.com/imessage/v2/${kind}/${id}`);assert.throws(()=>messageLink('take','bad?token=secret'));
 });

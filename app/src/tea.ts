@@ -1,5 +1,5 @@
 import { esc } from './domain.ts';
-import { spot } from './design.ts';
+import { icon, spot } from './design.ts';
 export type RPC=(name:string,args?:Record<string,unknown>)=>Promise<any>;
 export interface Take {mine?:boolean;signed_name:string;id:string;parent_id:string|null;body:string|null;page:number|null;did_not_finish:boolean;sealed:boolean;sips:number;sipped:boolean;reply_count:number;created_at:string}
 export interface Reading {different_edition?:boolean;book:any;my_page:number;my_finished:boolean;my_did_not_finish:boolean;sharing:boolean;meeting_mark:number|null;members:{user_id:string;display_name:string;page:number;finished:boolean}[]}
@@ -28,6 +28,7 @@ export function takeCard(t:Take,name:string,thread=false):string{
    <button data-content="${id}" data-kind="take" data-mine="${mine}" data-label="${kind==='reply'?'Reply':'Bookmark'}" aria-label="${mine?`Delete my ${kind}`:`Report, hide, or block this ${kind}`}">···</button>
   </header>
   <p>${esc(t.body!)}</p>
+  ${mine&&!t.parent_id?`<button class="bookmark-send" data-seal="${id}">${icon('lock')} Send sealed</button>`:''}
   ${thread?'':`<button class="bookmark-action" data-thread="${id}">${t.reply_count?`Read ${t.reply_count} ${t.reply_count===1?'reply':'replies'}`:canSign(name)?`Reply as ${esc(name)}`:'Reply'}</button>`}
   ${thread||t.sips?`<button class="bookmark-sip" data-sip="${id}" data-sipped="${t.sipped}" aria-pressed="${t.sipped}">${spot('tea',24)} ${t.sipped?'Undo sip':'Sip'} · ${t.sips}</button>`:''}
  </article>`;
@@ -42,4 +43,5 @@ export class ReadingRequest {
  }
  clear(){this.key='';this.request='';}
 }
-export function messageLink(kind:'take'|'vote'|'meeting',id:string){if(kind==='take'||!uuid.test(id))throw Error('This card is unavailable.');return `https://meetbookish.com/imessage/v2/${kind}/${id}`;}
+export type CardKind='bookmark'|'vote'|'meeting';
+export function messageLink(kind:'take'|CardKind,id:string){if(kind==='take'||!uuid.test(id))throw Error('This card is unavailable.');return `https://meetbookish.com/imessage/v2/${kind}/${id}`;}

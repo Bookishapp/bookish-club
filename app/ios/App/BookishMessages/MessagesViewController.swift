@@ -10,6 +10,8 @@ final class MessagesViewController: MSMessagesAppViewController {
     private var openedOldCard = false
     private var serverResource: MessageResource?
     private let serverPanel = UIStackView()
+    private let serverTitle = UILabel()
+    private let serverNote = UILabel()
     private var previewRows: [UIView] = []
     private let stickerPicker = StickerPickerViewController()
     private let content = UIStackView()
@@ -59,9 +61,8 @@ final class MessagesViewController: MSMessagesAppViewController {
         content.addArrangedSubview(header)
 
         serverPanel.axis = .vertical; serverPanel.spacing = 18
-        for text in [label("Open your club in Bookish", style: .title),
-                     label("Sign in to view this conversation. Tea stays sealed until a fresh page check allows it.", style: .body)] {
-            text.textColor = BookishTheme.card; serverPanel.addArrangedSubview(text)
+        for (text, type) in [(serverTitle, BookishTheme.TypeStyle.title), (serverNote, .body)] {
+            configure(text, style: type); text.textColor = BookishTheme.card; serverPanel.addArrangedSubview(text)
         }
         let open = UIButton(type: .system); style(open)
         open.setTitle("Open Bookish", for: .normal)
@@ -122,7 +123,7 @@ final class MessagesViewController: MSMessagesAppViewController {
         guard let resource = serverResource else { return }
         extensionContext?.open(resource.appURL) { [weak self] opened in
             DispatchQueue.main.async {
-                self?.setStatus(opened ? "Open Bookish to sign in and view this conversation." : "Open Bookish and choose your club to view this conversation.")
+                self?.setStatus(opened ? "It's open in Bookish." : "Open Bookish from your Home Screen, then tap this card again.")
             }
         }
     }
@@ -145,6 +146,10 @@ final class MessagesViewController: MSMessagesAppViewController {
 
     private func render() {
         guard isViewLoaded else { return }
+        let bookmark = serverResource?.kind == .bookmark
+        serverTitle.text = bookmark ? "A bookmark, sealed for you" : "Open your club in Bookish"
+        // Which edition a friend has isn't known here, so this promises no page.
+        serverNote.text = bookmark ? "Open Bookish and sign in. It opens once you're far enough along in the book." : "Sign in to see today's details."
         serverPanel.isHidden = serverResource == nil
         serverPanel.spacing = serverPanel.isHidden ? 0 : 18
         // Taken out rather than hidden, because its own layout can't shrink to nothing.
@@ -161,9 +166,6 @@ final class MessagesViewController: MSMessagesAppViewController {
         statusLabel.text = nil
     }
 
-    private func label(_ text: String, style: BookishTheme.TypeStyle) -> UILabel {
-        let result = UILabel(); configure(result, style: style); result.text = text; return result
-    }
     private func configure(_ label: UILabel, style: BookishTheme.TypeStyle) {
         label.font = BookishTheme.font(style); label.textColor = BookishTheme.ink
         label.numberOfLines = 0; label.adjustsFontForContentSizeCategory = true
