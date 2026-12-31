@@ -12,7 +12,7 @@ const base = document.documentElement.dataset.base;
 test('approved landing has a single semantic hero and all four product sections', () => {
   assert.equal(document.querySelectorAll('h1').length, 1);
   assert.equal(document.querySelector('h1').textContent, 'Your book club, just more fun.');
-  for (const copy of ['Say it without your name on it.', 'Spoilers stay sealed.', 'Read together, at your own pace.', 'DNF is welcome here.']) {
+  for (const copy of ['Leave a bookmark for your friends.', 'Spoilers stay sealed.', 'Read together, at your own pace.', 'DNF is welcome here.']) {
     assert.ok([...document.querySelectorAll('h2,h3')].some(h => h.textContent === copy), copy);
   }
   assert.match(html, /Bricolage Grotesque/);

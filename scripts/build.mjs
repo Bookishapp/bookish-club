@@ -178,13 +178,13 @@ const clubFun = () => `<section class="club-story" aria-labelledby="club-fun"><d
 <h2 id="club-fun">For the chat that gets good after the last page.</h2>
 <p class="lede">The book is only half the fun. Leave a little room for the things you'd never put in the discussion guide.</p>
 <div class="story-grid">
-<div class="paper chat-paper"><h3>Anonymous comments. Very real opinions.</h3>
-<p>Say the quiet part in an anonymous comment, or visit the DNF confessional. Didn't finish? You're still part of the conversation.</p>
-<div class="chat-example" aria-label="An example of anonymous club comments"><p class="chat-label">The club thread</p><blockquote><span>Anonymous hot take</span>I came for the mystery. I stayed for the villain.</blockquote><blockquote><span>DNF confessional</span>I didn't finish. I am absolutely coming for the snacks.</blockquote></div>
+<div class="paper chat-paper"><h3>Signed bookmarks. Very real opinions.</h3>
+<p>Leave a thought on the page with your name on it. Friends see it when they get there. Didn't finish? You're still part of the conversation.</p>
+<div class="chat-example" aria-label="An example of signed bookmarks"><p class="chat-label">Your bookmarks</p><blockquote><span>Iris, page 210</span>I came for the mystery. I stayed for the villain.</blockquote><blockquote><span>Cleo, page 96</span>I didn't finish. I am absolutely coming for the snacks.</blockquote></div>
 </div>
 <div class="story-notes">
 <div><h3>Hot takes, with the spoilers tucked away.</h3><p>Spoiler-safe conversations and where-is-everyone-at check-ins leave room for readers at different places in the book. Read together, at your own pace.</p></div>
-<div><h3>A meeting worth remembering.</h3><p>Keep the conversation going with anonymous takes about the book. Sip a favorite take, or add your own.</p></div>
+<div><h3>A meeting worth remembering.</h3><p>Drop your boldest take in the bowl before club night, then read them aloud together. With three or more of you, we hide the names.</p></div>
 <div><h3>Your reading, all together.</h3><p>Browse the Library for your next read, save favorites on this device, and keep track of your page with your club.</p></div>
 </div></div></div></section>`;
 
@@ -253,8 +253,8 @@ function clubPage(template) {
 {
   const body = `${clubIntro({ press: true })}${clubFun()}${clubHost()}${clubRules()}
 <section class="club-story"><div class="wrap"><div class="paper press-notes"><h2>Bookish, in a few words.</h2>
-<h3>The short version</h3><p>Your book club, just more fun. Anonymous Tea, DNF check-ins, spoiler-safe hot takes, RSVPs, reminders, book votes, and meeting plans live in Bookish. Share cards and links with your group chat.</p>
-<h3 id="creators">Availability</h3><p>Explore the <a href="${url("/app/")}">Bookish web app</a> for club discovery, reading suggestions, and saved favorites. Bookish 1.1.1 includes shared clubs, Tea, and hosting tools. Messages cards on iPhone and shared links on Android open Bookish for private actions.</p>
+<h3>The short version</h3><p>Your book club, just more fun. Signed bookmarks, club night games, DNF check-ins, RSVPs, reminders, book votes, and meeting plans live in Bookish. Share cards and links with your group chat.</p>
+<h3 id="creators">Availability</h3><p>Explore the <a href="${url("/app/")}">Bookish web app</a> for club discovery, reading suggestions, and saved favorites. Bookish includes shared clubs, bookmarks, club night, and hosting tools. Messages cards on iPhone and shared links on Android open Bookish for private actions.</p>
 <h3>Art and press questions</h3><p><a href="${url("/img/bookish-wordmark.png")}" download>Download the Bookish wordmark</a>. For press questions, write to <a href="mailto:hello@meetbookish.com">hello@meetbookish.com</a>.</p>
 </div></div></section>${clubFinder()}`;
   write("press/index.html", layout({ title: "Bookish Press | Your book club, just more fun", desc: "Your book club, just more fun. Invite your group chat, vote on the next book, and share page-by-page reactions on iPhone, Android, or the web.", path: "/press/", body }));
@@ -407,7 +407,7 @@ prose("/privacy/", "Privacy | Bookish", "What Bookish collects and why.", "Priva
 <h2>Book covers, maps, and external links</h2>
 <p>Bookish requests its directory and club data from Bookish services. Book covers load from Open Library, which receives normal image-request information, such as your IP address and requested cover. Maps and links you choose to open are handled by Apple Maps, Google Maps, or the destination website under their own policies. Bookish does not attach your saved books, recommendation preferences, or device coordinates to cover requests.</p>
 <h2>Messages</h2>
-<p>This section applies to the iOS app only. When you send a Bookish sticker in Messages, the sticker is visible to the conversation's participants. Apple handles delivery. Bookish does not read your conversation transcript or upload your conversation to Bookish servers. Messages cards can share public book and meeting details. Private club actions open Bookish and require membership.</p>
+<p>This section applies to the iOS app only. When you send a Bookish sticker in Messages, the sticker is visible to the conversation's participants. Apple handles delivery. Bookish does not read your conversation transcript or upload your conversation to Bookish servers. Messages cards can share public book and meeting details. A sealed bookmark, sent as a card or a link, shows the name you signed on it and says it's sealed. It doesn't include your words or the page. Private club actions open Bookish and require membership.</p>
 <h2>Your choices and deletion</h2>
 <p>In an account-enabled version, open Me, choose Account settings, and choose Delete my account. Read the confirmation, type DELETE, and confirm. This removes your Bookish account, profile, memberships, join requests, ballots, authored comments, and related personal club records. Blocks and reports attached to your account are removed. If you own a club, hosting passes to a remaining member when possible; a club with no remaining members is removed. Shared club records that continue for other members may remain. Bookish deletion affects only Bookish data and a Bookish-marked sign-in identity. It does not delete a Fictora account or another service's data.</p>
 <p>If you no longer have the app or cannot sign in, email <a href="mailto:hello@meetbookish.com">hello@meetbookish.com</a> from the address on the account and ask us to delete your account. We will delete the same information as the in-app path.</p>
